@@ -5,33 +5,53 @@ import { Match } from "./Match";
 import { Participant } from "./Participant";
 import { TournamentRules } from "./TournamentRules";
 import {
+  DISCIPLINE_CATALOG,
+  DisciplineCategory,
+  DisciplineId,
+  LegacyTournamentFormat,
+  MatchEventType,
   MatchScore,
+  SeriesFormat,
   SportModality,
   TournamentCapacity,
   TournamentFormat,
   TournamentPhaseConfig,
   TournamentStatusName,
+  modalityToDisciplineId,
+  normalizeTournamentFormat,
 } from "./types";
 
 export interface TournamentProps {
   id: string;
   name: string;
-  modality: SportModality;
-  format: TournamentFormat;
+  organizer?: string;
+  category?: DisciplineCategory;
+  disciplineId?: DisciplineId;
+  modality?: SportModality;
+  format: TournamentFormat | LegacyTournamentFormat;
+  seriesFormat?: SeriesFormat;
+  groupsCount?: number;
   capacity: TournamentCapacity;
   phases: TournamentPhaseConfig[];
   rules: TournamentRules;
   isPublished?: boolean;
   initialState?: ITournamentState;
+  createdAt?: string;
 }
 
 export class Tournament {
   public readonly id: string;
   public readonly name: string;
+  public readonly organizer: string;
+  public readonly category: DisciplineCategory;
+  public readonly disciplineId: DisciplineId;
   public readonly modality: SportModality;
   public readonly format: TournamentFormat;
+  public readonly seriesFormat: SeriesFormat;
+  public readonly groupsCount?: number;
   public readonly capacity: TournamentCapacity;
   public readonly phases: readonly TournamentPhaseConfig[];
+  public readonly createdAt: string;
 
   private _rules: TournamentRules;
   private state: ITournamentState;
@@ -43,15 +63,27 @@ export class Tournament {
   private matches: Match[] = [];
 
   constructor(props: TournamentProps) {
+    const resolvedDiscipline =
+      props.disciplineId ??
+      props.rules.disciplineId ??
+      (props.modality ? modalityToDisciplineId(props.modality) : "FOOTBALL");
+    const meta = DISCIPLINE_CATALOG[resolvedDiscipline];
+
     this.id = props.id;
     this.name = props.name;
-    this.modality = props.modality;
-    this.format = props.format;
+    this.organizer = props.organizer?.trim() || "Organizador MDGTYED";
+    this.disciplineId = resolvedDiscipline;
+    this.category = props.category ?? meta.category;
+    this.modality = meta.legacyModality;
+    this.format = normalizeTournamentFormat(props.format);
+    this.seriesFormat = props.seriesFormat ?? props.rules.seriesFormat ?? meta.defaultSeriesFormat;
+    this.groupsCount = props.groupsCount;
     this.capacity = { ...props.capacity };
     this.phases = props.phases.map((p) => ({ ...p }));
     this._rules = props.rules;
     this.isPublished = props.isPublished ?? false;
     this.state = props.initialState ?? new DraftState();
+    this.createdAt = props.createdAt ?? new Date().toISOString();
   }
 
   public get rules(): TournamentRules {
@@ -60,6 +92,10 @@ export class Tournament {
 
   public get version(): number {
     return this._version;
+  }
+
+  public getAllowedEvents(): readonly MatchEventType[] {
+    return DISCIPLINE_CATALOG[this.disciplineId].allowedEvents;
   }
 
   public getStatus(): TournamentStatusName {
@@ -107,6 +143,15 @@ export class Tournament {
 
   public addInternalParticipant(participant: Participant): void {
     this.participants.push(participant);
+    this._version += 1;
+  }
+
+  public replaceInternalParticipant(participant: Participant): void {
+    const idx = this.participants.findIndex((p) => p.id === participant.id);
+    if (idx === -1) {
+      throw new ValidationError(`No se encontró al participante ${participant.id}.`);
+    }
+    this.participants[idx] = participant;
     this._version += 1;
   }
 

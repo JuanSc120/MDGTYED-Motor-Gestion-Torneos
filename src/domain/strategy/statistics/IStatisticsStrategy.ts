@@ -1,4 +1,5 @@
 import { Tournament } from "@/domain/entities/Tournament";
+import { StatisticsStrategyKey } from "@/domain/entities/types";
 
 export interface TeamStatistics {
   participantId: string;
@@ -12,6 +13,10 @@ export interface TeamStatistics {
   difference: number;
   winPercentage: number | null;
   cleanSheets: number | null;
+  mapsWon: number | null;
+  mapsLost: number | null;
+  roundsWon: number | null;
+  roundsLost: number | null;
 }
 
 export interface PlayerStatistics {
@@ -23,13 +28,29 @@ export interface PlayerStatistics {
   goals: number | null;
   assists: number | null;
   pointsScored: number | null;
+  points2: number | null;
+  points3: number | null;
+  freeThrows: number | null;
+  rebounds: number | null;
   aces: number | null;
+  blocks: number | null;
   yellowCards: number | null;
   redCards: number | null;
   fouls: number | null;
+  kills: number | null;
+  deaths: number | null;
+  mvpRounds: number | null;
+  kda: number | null;
 }
 
-export interface IStatisticsStrategy<TOutput> {
+export interface DisciplineStatisticsBundle {
+  strategyKey: StatisticsStrategyKey;
+  teams: TeamStatistics[];
+  players: PlayerStatistics[];
+}
+
+export interface IStatisticsStrategy<TOutput = DisciplineStatisticsBundle> {
+  readonly key?: StatisticsStrategyKey;
   readonly name: string;
   calculate(tournament: Tournament): TOutput[];
 }

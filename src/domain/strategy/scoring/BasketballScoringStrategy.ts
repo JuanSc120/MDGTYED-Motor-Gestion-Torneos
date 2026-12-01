@@ -1,18 +1,23 @@
 import { Match } from "@/domain/entities/Match";
-import { ScoringStrategyKey, SportModality } from "@/domain/entities/types";
+import { DisciplineId, ScoringStrategyKey, SportModality } from "@/domain/entities/types";
 import { ValidationError } from "@/domain/errors/DomainError";
 import { IScoringStrategy, MatchPointsResult } from "./IScoringStrategy";
 
 export class BasketballScoringStrategy implements IScoringStrategy {
   public readonly key: ScoringStrategyKey = "BASKETBALL_2_1";
   public readonly label: string;
+  public readonly description: string;
+  public readonly allowsDraw = false;
   public readonly supportedModalities: readonly SportModality[] = ["BASKETBALL"];
+  public readonly supportedDisciplines: readonly DisciplineId[] = ["BASKETBALL"];
 
   constructor(
     private readonly winPoints = 2,
-    private readonly lossPoints = 1
+    private readonly lossPoints = 1,
+    private readonly forfeitPoints = 0
   ) {
-    this.label = `Baloncesto FIBA (${winPoints}-${lossPoints})`;
+    this.label = `Baloncesto FIBA (${winPoints}-${lossPoints}-${forfeitPoints})`;
+    this.description = `Victoria: ${winPoints} pts · Derrota: ${lossPoints} pt · No presentación: ${forfeitPoints} pts`;
   }
 
   public calculateMatchPoints(match: Match): MatchPointsResult {

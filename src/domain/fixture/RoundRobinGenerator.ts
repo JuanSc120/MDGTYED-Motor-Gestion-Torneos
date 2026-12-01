@@ -1,5 +1,6 @@
 import { Match } from "@/domain/entities/Match";
 import { Participant } from "@/domain/entities/Participant";
+import { SeriesFormat } from "@/domain/entities/types";
 import { ValidationError } from "@/domain/errors/DomainError";
 import { FixtureGenerationInput, IFixtureGenerator } from "./IFixtureGenerator";
 
@@ -7,13 +8,15 @@ export class RoundRobinGenerator implements IFixtureGenerator {
   public generate(input: FixtureGenerationInput): Match[] {
     const phase = input.phases.find((p) => p.type === "LEAGUE") ?? input.phases[0];
     const phaseName = phase?.name ?? "Liga";
-    const doubleRound = phase?.doubleRoundRobin ?? false;
+    const doubleRound =
+      phase?.doubleRoundRobin ?? input.seriesFormat === "HOME_AND_AWAY";
 
     return this.generateForGroup({
       tournamentId: input.tournamentId,
       participants: input.participants,
       phaseName,
       doubleRoundRobin: doubleRound,
+      seriesFormat: input.seriesFormat,
     });
   }
 
@@ -24,8 +27,16 @@ export class RoundRobinGenerator implements IFixtureGenerator {
     groupName?: string;
     doubleRoundRobin?: boolean;
     idPrefix?: string;
+    seriesFormat?: SeriesFormat;
   }): Match[] {
-    const { tournamentId, participants, phaseName, groupName, doubleRoundRobin = false } = params;
+    const {
+      tournamentId,
+      participants,
+      phaseName,
+      groupName,
+      doubleRoundRobin = false,
+      seriesFormat,
+    } = params;
     if (participants.length < 2) {
       throw new ValidationError("Se requieren al menos 2 participantes para generar una liga.");
     }
@@ -44,6 +55,7 @@ export class RoundRobinGenerator implements IFixtureGenerator {
     const rotating = [...ids];
 
     for (let round = 1; round <= roundsPerLeg; round++) {
+      let order = 1;
       for (let idx = 0; idx < matchesPerRound; idx++) {
         const home = rotating[idx] ?? null;
         const away = rotating[totalTeams - 1 - idx] ?? null;
@@ -56,6 +68,8 @@ export class RoundRobinGenerator implements IFixtureGenerator {
             phaseName,
             round,
             groupName,
+            matchOrder: order++,
+            seriesFormat,
             homeParticipantId: round % 2 === 0 && idx === 0 ? away : home,
             awayParticipantId: round % 2 === 0 && idx === 0 ? home : away,
             isKnockoutMatch: false,
@@ -80,6 +94,8 @@ export class RoundRobinGenerator implements IFixtureGenerator {
             phaseName,
             round: m.round + roundsPerLeg,
             groupName,
+            matchOrder: m.matchOrder,
+            seriesFormat,
             homeParticipantId: m.awayParticipantId,
             awayParticipantId: m.homeParticipantId,
             isKnockoutMatch: false,

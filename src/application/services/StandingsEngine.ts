@@ -1,6 +1,8 @@
 import { Tournament } from "@/domain/entities/Tournament";
 import {
+  DISCIPLINE_CATALOG,
   ScoringStrategyKey,
+  StatisticsStrategyKey,
   TieBreakStrategyKey,
   UserRole,
 } from "@/domain/entities/types";
@@ -9,6 +11,7 @@ import { IScoringStrategy } from "@/domain/strategy/scoring/IScoringStrategy";
 import { FootballScoringStrategy } from "@/domain/strategy/scoring/FootballScoringStrategy";
 import { BasketballScoringStrategy } from "@/domain/strategy/scoring/BasketballScoringStrategy";
 import { SetScoringStrategy } from "@/domain/strategy/scoring/SetScoringStrategy";
+import { EsportsSeriesScoringStrategy } from "@/domain/strategy/scoring/EsportsSeriesScoringStrategy";
 import {
   ITieBreakStrategy,
   StandingEntry,
@@ -17,9 +20,19 @@ import { GoalDifferenceStrategy } from "@/domain/strategy/tiebreak/GoalDifferenc
 import { HeadToHeadStrategy } from "@/domain/strategy/tiebreak/HeadToHeadStrategy";
 import { GoalsForStrategy } from "@/domain/strategy/tiebreak/GoalsForStrategy";
 import { FairPlayStrategy } from "@/domain/strategy/tiebreak/FairPlayStrategy";
+import { MapDifferentialStrategy } from "@/domain/strategy/tiebreak/MapDifferentialStrategy";
+import { RoundDifferentialStrategy } from "@/domain/strategy/tiebreak/RoundDifferentialStrategy";
 import { TeamStatisticsStrategy } from "@/domain/strategy/statistics/TeamStatisticsStrategy";
 import { PlayerStatisticsStrategy } from "@/domain/strategy/statistics/PlayerStatisticsStrategy";
 import {
+  BasketballStatisticsStrategy,
+  EsportsStatisticsStrategy,
+  FootballStatisticsStrategy,
+  SetsStatisticsStrategy,
+} from "@/domain/strategy/statistics/DisciplineStatisticsStrategies";
+import {
+  DisciplineStatisticsBundle,
+  IStatisticsStrategy,
   PlayerStatistics,
   TeamStatistics,
 } from "@/domain/strategy/statistics/IStatisticsStrategy";
@@ -27,17 +40,30 @@ import {
 export class StrategyRegistry {
   private readonly scoringStrategies = new Map<ScoringStrategyKey, IScoringStrategy>();
   private readonly tieBreakStrategies = new Map<TieBreakStrategyKey, ITieBreakStrategy>();
+  private readonly statisticsStrategies = new Map<
+    StatisticsStrategyKey,
+    IStatisticsStrategy<DisciplineStatisticsBundle>
+  >();
 
   constructor() {
     this.registerScoring(new FootballScoringStrategy(3, 1, 0, "FOOTBALL_3_1_0"));
     this.registerScoring(new FootballScoringStrategy(2, 1, 0, "FOOTBALL_2_1_0"));
-    this.registerScoring(new BasketballScoringStrategy(2, 1));
+    this.registerScoring(new BasketballScoringStrategy(2, 1, 0));
     this.registerScoring(new SetScoringStrategy());
+    this.registerScoring(new EsportsSeriesScoringStrategy("SERIES_WIN"));
+    this.registerScoring(new EsportsSeriesScoringStrategy("MAP_SPLIT"));
 
     this.registerTieBreak(new GoalDifferenceStrategy());
     this.registerTieBreak(new HeadToHeadStrategy());
     this.registerTieBreak(new GoalsForStrategy());
     this.registerTieBreak(new FairPlayStrategy());
+    this.registerTieBreak(new MapDifferentialStrategy());
+    this.registerTieBreak(new RoundDifferentialStrategy());
+
+    this.registerStatistics(new FootballStatisticsStrategy());
+    this.registerStatistics(new BasketballStatisticsStrategy());
+    this.registerStatistics(new SetsStatisticsStrategy());
+    this.registerStatistics(new EsportsStatisticsStrategy());
   }
 
   public registerScoring(strategy: IScoringStrategy): void {
@@ -46,6 +72,12 @@ export class StrategyRegistry {
 
   public registerTieBreak(strategy: ITieBreakStrategy): void {
     this.tieBreakStrategies.set(strategy.key, strategy);
+  }
+
+  public registerStatistics(strategy: IStatisticsStrategy<DisciplineStatisticsBundle>): void {
+    if (strategy.key) {
+      this.statisticsStrategies.set(strategy.key, strategy);
+    }
   }
 
   public getScoringStrategy(key: ScoringStrategyKey): IScoringStrategy {
@@ -64,6 +96,24 @@ export class StrategyRegistry {
       }
       return strategy;
     });
+  }
+
+  public getStatisticsStrategy(
+    key: StatisticsStrategyKey
+  ): IStatisticsStrategy<DisciplineStatisticsBundle> {
+    const strategy = this.statisticsStrategies.get(key);
+    if (!strategy) {
+      throw new ValidationError(`Estrategia de estadísticas no registrada: ${key}`);
+    }
+    return strategy;
+  }
+
+  public listAllScoringStrategies(): IScoringStrategy[] {
+    return Array.from(this.scoringStrategies.values());
+  }
+
+  public listAllTieBreakStrategies(): ITieBreakStrategy[] {
+    return Array.from(this.tieBreakStrategies.values());
   }
 }
 
@@ -93,9 +143,10 @@ export class StandingsEngine {
     const tieBreakKeys = options?.overrideTieBreakOrder ?? tournament.rules.tieBreakOrder;
 
     const scoringStrategy = this.registry.getScoringStrategy(scoringKey);
-    if (!scoringStrategy.supportedModalities.includes(tournament.modality)) {
+    const meta = DISCIPLINE_CATALOG[tournament.disciplineId];
+    if (!meta.allowedScoringKeys.includes(scoringKey)) {
       throw new ValidationError(
-        `La estrategia ${scoringKey} no es compatible con la modalidad ${tournament.modality}.`
+        `La estrategia ${scoringKey} no es compatible con la disciplina ${meta.name}.`
       );
     }
 
@@ -123,14 +174,24 @@ export class StandingsEngine {
         goalsFor: 0,
         goalsAgainst: 0,
         goalDifference: 0,
+        mapsWon: 0,
+        mapsLost: 0,
+        mapDifferential: 0,
+        roundsWon: 0,
+        roundsLost: 0,
+        roundDifferential: 0,
         points: 0,
         yellowCards: 0,
         redCards: 0,
+        fouls: 0,
         fairPlayPenalty: 0,
         isTied: false,
         tiedWith: [],
       });
     }
+
+    const isMapOrSet =
+      meta.category === "ESPORTS" || tournament.disciplineId === "VOLLEYBALL_SETS";
 
     for (const match of officialMatches) {
       const homeId = match.homeParticipantId;
@@ -155,6 +216,25 @@ export class StandingsEngine {
       awayEntry.goalsAgainst += score.home;
       awayEntry.goalDifference = awayEntry.goalsFor - awayEntry.goalsAgainst;
       awayEntry.points += awayPoints;
+
+      if (isMapOrSet) {
+        homeEntry.mapsWon += score.home;
+        homeEntry.mapsLost += score.away;
+        homeEntry.mapDifferential = homeEntry.mapsWon - homeEntry.mapsLost;
+
+        awayEntry.mapsWon += score.away;
+        awayEntry.mapsLost += score.home;
+        awayEntry.mapDifferential = awayEntry.mapsWon - awayEntry.mapsLost;
+
+        for (const period of score.periods ?? []) {
+          homeEntry.roundsWon += period.home;
+          homeEntry.roundsLost += period.away;
+          awayEntry.roundsWon += period.away;
+          awayEntry.roundsLost += period.home;
+        }
+        homeEntry.roundDifferential = homeEntry.roundsWon - homeEntry.roundsLost;
+        awayEntry.roundDifferential = awayEntry.roundsWon - awayEntry.roundsLost;
+      }
 
       if (score.home > score.away) {
         homeEntry.won += 1;
@@ -181,13 +261,34 @@ export class StandingsEngine {
         } else if (ev.type === "RED_CARD") {
           target.redCards += ev.value;
           target.fairPlayPenalty += ev.value * 3;
+        } else if (ev.type === "FOUL") {
+          target.fouls += ev.value;
+          target.fairPlayPenalty += ev.value;
         }
       }
     }
 
     const entries = Array.from(map.values());
-    const sorted = this.sortWithTieBreakers(entries, officialMatches, scoringStrategy, tieBreakStrategies);
-    return sorted;
+    return this.sortWithTieBreakers(entries, officialMatches, scoringStrategy, tieBreakStrategies);
+  }
+
+  public getDisciplineStatistics(
+    tournament: Tournament,
+    viewerRole: UserRole = "ORGANIZER"
+  ): DisciplineStatisticsBundle {
+    if (viewerRole === "SPECTATOR" && !tournament.getIsPublished()) {
+      throw new AuthorizationError("El torneo no está publicado para consulta pública.");
+    }
+    const strategy = this.registry.getStatisticsStrategy(
+      tournament.rules.statisticsStrategyKey
+    );
+    const result = strategy.calculate(tournament)[0];
+    if (result) return result;
+    return {
+      strategyKey: tournament.rules.statisticsStrategyKey,
+      teams: this.teamStatsStrategy.calculate(tournament),
+      players: this.playerStatsStrategy.calculate(tournament),
+    };
   }
 
   public getTeamStatistics(
@@ -268,7 +369,8 @@ export class StandingsEngine {
       for (let i = 0; i < bucket.length; i++) {
         const current = bucket[i]!;
         const equalPeers = bucket.filter(
-          (other) => other.participantId !== current.participantId && comparePair(current, other) === 0
+          (other) =>
+            other.participantId !== current.participantId && comparePair(current, other) === 0
         );
         if (equalPeers.length > 0) {
           current.isTied = true;

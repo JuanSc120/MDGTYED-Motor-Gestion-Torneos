@@ -1,56 +1,86 @@
 import { ValidationError } from "@/domain/errors/DomainError";
 import {
-  MODALITY_ALLOWED_SCORING,
+  DISCIPLINE_CATALOG,
+  DisciplineCategory,
+  DisciplineId,
   ScoringStrategyKey,
+  SeriesFormat,
   SportModality,
+  StatisticsStrategyKey,
   TieBreakStrategyKey,
+  getBestOfCount,
+  modalityToDisciplineId,
 } from "./types";
 
 export interface TournamentRulesProps {
-  modality: SportModality;
+  disciplineId?: DisciplineId;
+  category?: DisciplineCategory;
+  modality?: SportModality;
+  seriesFormat?: SeriesFormat;
   scoringStrategyKey: ScoringStrategyKey;
   tieBreakOrder: TieBreakStrategyKey[];
+  statisticsStrategyKey?: StatisticsStrategyKey;
   version?: number;
   bestOfSets?: number;
 }
 
 export class TournamentRules {
+  public readonly disciplineId: DisciplineId;
+  public readonly category: DisciplineCategory;
   public readonly modality: SportModality;
+  public readonly seriesFormat: SeriesFormat;
   public readonly scoringStrategyKey: ScoringStrategyKey;
   public readonly tieBreakOrder: readonly TieBreakStrategyKey[];
+  public readonly statisticsStrategyKey: StatisticsStrategyKey;
   public readonly version: number;
   public readonly allowsDraw: boolean;
   public readonly allowsHalftime: boolean;
   public readonly bestOfSets: number;
 
   constructor(props: TournamentRulesProps) {
-    const allowedScoring = MODALITY_ALLOWED_SCORING[props.modality];
-    if (!allowedScoring.includes(props.scoringStrategyKey)) {
+    const resolvedDiscipline: DisciplineId =
+      props.disciplineId ?? (props.modality ? modalityToDisciplineId(props.modality) : "FOOTBALL");
+    const meta = DISCIPLINE_CATALOG[resolvedDiscipline];
+
+    if (!meta.allowedScoringKeys.includes(props.scoringStrategyKey)) {
       throw new ValidationError(
-        `La estrategia de puntuación ${props.scoringStrategyKey} es incompatible con la modalidad ${props.modality}.`
+        `La estrategia de puntuación ${props.scoringStrategyKey} es incompatible con la disciplina ${meta.name}.`
       );
     }
     if (props.tieBreakOrder.length === 0) {
       throw new ValidationError("Debe configurarse al menos un criterio de desempate.");
     }
 
-    this.modality = props.modality;
+    const seriesFormat = props.seriesFormat ?? meta.defaultSeriesFormat;
+
+    this.disciplineId = resolvedDiscipline;
+    this.category = props.category ?? meta.category;
+    this.modality = meta.legacyModality;
+    this.seriesFormat = seriesFormat;
     this.scoringStrategyKey = props.scoringStrategyKey;
     this.tieBreakOrder = [...props.tieBreakOrder];
+    this.statisticsStrategyKey = props.statisticsStrategyKey ?? meta.defaultStatisticsKey;
     this.version = props.version ?? 1;
-    this.allowsDraw = props.modality === "FOOTBALL";
-    this.allowsHalftime = props.modality === "FOOTBALL" || props.modality === "BASKETBALL";
-    this.bestOfSets = props.bestOfSets ?? (props.modality === "SETS" ? 3 : 0);
+    this.allowsDraw =
+      meta.allowsDraw &&
+      (props.scoringStrategyKey === "FOOTBALL_3_1_0" ||
+        props.scoringStrategyKey === "FOOTBALL_2_1_0");
+    this.allowsHalftime = meta.allowsHalftime;
+    this.bestOfSets = props.bestOfSets ?? getBestOfCount(seriesFormat);
   }
 
   public withUpdatedStrategies(params: {
     scoringStrategyKey?: ScoringStrategyKey;
     tieBreakOrder?: TieBreakStrategyKey[];
+    statisticsStrategyKey?: StatisticsStrategyKey;
   }): TournamentRules {
     return new TournamentRules({
-      modality: this.modality,
+      disciplineId: this.disciplineId,
+      category: this.category,
+      seriesFormat: this.seriesFormat,
       scoringStrategyKey: params.scoringStrategyKey ?? this.scoringStrategyKey,
       tieBreakOrder: params.tieBreakOrder ? [...params.tieBreakOrder] : [...this.tieBreakOrder],
+      statisticsStrategyKey: params.statisticsStrategyKey ?? this.statisticsStrategyKey,
       version: this.version + 1,
       bestOfSets: this.bestOfSets,
     });

@@ -13,9 +13,16 @@ export interface StandingEntry {
   goalsFor: number;
   goalsAgainst: number;
   goalDifference: number;
+  mapsWon: number;
+  mapsLost: number;
+  mapDifferential: number;
+  roundsWon: number;
+  roundsLost: number;
+  roundDifferential: number;
   points: number;
   yellowCards: number;
   redCards: number;
+  fouls: number;
   fairPlayPenalty: number;
   isTied: boolean;
   tiedWith: string[];

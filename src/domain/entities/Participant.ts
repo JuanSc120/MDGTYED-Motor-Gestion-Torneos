@@ -6,12 +6,16 @@ export interface ParticipantProps {
   name: string;
   shortName?: string;
   players?: Player[];
+  seed?: number;
+  region?: string;
 }
 
 export class Participant {
   public readonly id: string;
   public readonly name: string;
   public readonly shortName: string;
+  public readonly seed?: number;
+  public readonly region?: string;
   private readonly players: Player[];
 
   constructor(props: ParticipantProps) {
@@ -31,6 +35,8 @@ export class Participant {
         .join("")
         .slice(0, 4) ||
       this.name.slice(0, 3).toUpperCase();
+    this.seed = props.seed;
+    this.region = props.region?.trim();
     this.players = [];
 
     if (props.players) {

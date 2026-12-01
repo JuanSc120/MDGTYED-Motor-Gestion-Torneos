@@ -1,5 +1,11 @@
 import { MatchEvent } from "./MatchEvent";
-import { MatchScore, MatchStatusName } from "./types";
+import {
+  BracketSide,
+  MatchPeriod,
+  MatchScore,
+  MatchStatusName,
+  SeriesFormat,
+} from "./types";
 import type { Tournament } from "./Tournament";
 import { IMatchState } from "@/domain/state/match/IMatchState";
 import { ScheduledMatchState } from "@/domain/state/match/ScheduledMatchState";
@@ -15,6 +21,15 @@ export interface MatchProps {
   awayParticipantId: string | null;
   isKnockoutMatch?: boolean;
   isBye?: boolean;
+  bracketSide?: BracketSide;
+  matchLabel?: string;
+  matchOrder?: number;
+  seriesFormat?: SeriesFormat;
+  nextWinnerMatchId?: string | null;
+  nextWinnerSlot?: "home" | "away";
+  nextLoserMatchId?: string | null;
+  nextLoserSlot?: "home" | "away";
+  periods?: MatchPeriod[];
   initialState?: IMatchState;
 }
 
@@ -28,6 +43,14 @@ export class Match {
   public awayParticipantId: string | null;
   public readonly isKnockoutMatch: boolean;
   public readonly isBye: boolean;
+  public readonly bracketSide?: BracketSide;
+  public readonly matchLabel?: string;
+  public readonly matchOrder: number;
+  public readonly seriesFormat?: SeriesFormat;
+  public nextWinnerMatchId: string | null;
+  public nextWinnerSlot?: "home" | "away";
+  public nextLoserMatchId: string | null;
+  public nextLoserSlot?: "home" | "away";
 
   private state: IMatchState;
   private score: MatchScore;
@@ -44,14 +67,61 @@ export class Match {
     this.awayParticipantId = props.awayParticipantId;
     this.isKnockoutMatch = props.isKnockoutMatch ?? false;
     this.isBye = props.isBye ?? false;
+    this.bracketSide = props.bracketSide;
+    this.matchLabel = props.matchLabel;
+    this.matchOrder = props.matchOrder ?? 1;
+    this.seriesFormat = props.seriesFormat;
+    this.nextWinnerMatchId = props.nextWinnerMatchId ?? null;
+    this.nextWinnerSlot = props.nextWinnerSlot;
+    this.nextLoserMatchId = props.nextLoserMatchId ?? null;
+    this.nextLoserSlot = props.nextLoserSlot;
+
+    const initialPeriods = props.periods ? props.periods.map((p) => ({ ...p })) : [];
 
     if (this.isBye) {
       this.state = props.initialState ?? new FinishedMatchState();
-      this.score = { home: 0, away: 0, isOfficial: true };
+      this.score = {
+        home: 0,
+        away: 0,
+        periods: initialPeriods.length > 0 ? initialPeriods : undefined,
+        isOfficial: true,
+      };
     } else {
       this.state = props.initialState ?? new ScheduledMatchState();
-      this.score = { home: 0, away: 0, isOfficial: false };
+      this.score = {
+        home: 0,
+        away: 0,
+        periods: initialPeriods.length > 0 ? initialPeriods : undefined,
+        isOfficial: false,
+      };
     }
+  }
+
+  public get homeScore(): number {
+    return this.score.home;
+  }
+
+  public get awayScore(): number {
+    return this.score.away;
+  }
+
+  public get periods(): readonly MatchPeriod[] {
+    return this.getPeriods();
+  }
+
+  public getPeriods(): readonly MatchPeriod[] {
+    if (this.score.periods && this.score.periods.length > 0) {
+      return this.score.periods.map((p) => ({ ...p }));
+    }
+    if (this.score.sets && this.score.sets.length > 0) {
+      return this.score.sets.map((s, idx) => ({
+        number: idx + 1,
+        label: `Parcial ${idx + 1}`,
+        home: s.home,
+        away: s.away,
+      }));
+    }
+    return [];
   }
 
   public getStatus(): MatchStatusName {
@@ -67,16 +137,51 @@ export class Match {
   }
 
   public getScore(): MatchScore {
+    const periods = this.score.periods ? this.score.periods.map((p) => ({ ...p })) : undefined;
+    const sets = this.score.sets
+      ? this.score.sets.map((s) => ({ ...s }))
+      : periods
+        ? periods.map((p) => ({ home: p.home, away: p.away }))
+        : undefined;
+
     return {
-      ...this.score,
-      sets: this.score.sets ? this.score.sets.map((s) => ({ ...s })) : undefined,
+      home: this.score.home,
+      away: this.score.away,
+      isOfficial: this.score.isOfficial,
+      ...(sets ? { sets } : {}),
+      ...(periods ? { periods } : {}),
     };
   }
 
   public setInternalScore(score: MatchScore): void {
+    const periods = score.periods
+      ? score.periods.map((p, idx) => ({
+          number: p.number || idx + 1,
+          label: p.label || `Parcial ${idx + 1}`,
+          home: p.home,
+          away: p.away,
+        }))
+      : score.sets
+        ? score.sets.map((s, idx) => ({
+            number: idx + 1,
+            label: `Set ${idx + 1}`,
+            home: s.home,
+            away: s.away,
+          }))
+        : undefined;
+
+    const sets = score.sets
+      ? score.sets.map((s) => ({ ...s }))
+      : periods
+        ? periods.map((p) => ({ home: p.home, away: p.away }))
+        : undefined;
+
     this.score = {
-      ...score,
-      sets: score.sets ? score.sets.map((s) => ({ ...s })) : undefined,
+      home: score.home,
+      away: score.away,
+      isOfficial: score.isOfficial,
+      ...(sets ? { sets } : {}),
+      ...(periods ? { periods } : {}),
     };
   }
 
@@ -154,5 +259,14 @@ export class Match {
       return this.awayParticipantId;
     }
     return null;
+  }
+
+  public getLoserId(): string | null {
+    if (this.isBye || !this.isFinished()) {
+      return null;
+    }
+    const winnerId = this.getWinnerId();
+    if (!winnerId) return null;
+    return winnerId === this.homeParticipantId ? this.awayParticipantId : this.homeParticipantId;
   }
 }
