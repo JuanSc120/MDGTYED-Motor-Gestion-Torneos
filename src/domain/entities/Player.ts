@@ -6,6 +6,7 @@ export interface PlayerProps {
   participantId: string;
   number?: number;
   position?: string;
+  ign?: string;
 }
 
 export class Player {
@@ -14,6 +15,7 @@ export class Player {
   public readonly participantId: string;
   public readonly number?: number;
   public readonly position?: string;
+  public readonly ign?: string;
 
   constructor(props: PlayerProps) {
     if (!props.id.trim()) {
@@ -30,5 +32,6 @@ export class Player {
     this.participantId = props.participantId.trim();
     this.number = props.number;
     this.position = props.position?.trim();
+    this.ign = props.ign?.trim();
   }
 }

@@ -9,6 +9,7 @@ export interface MatchEventProps {
   type: MatchEventType;
   minuteOrPeriod: number;
   value?: number;
+  note?: string;
   createdAt?: Date;
 }
 
@@ -20,6 +21,7 @@ export class MatchEvent {
   public readonly type: MatchEventType;
   public readonly minuteOrPeriod: number;
   public readonly value: number;
+  public readonly note?: string;
   public readonly createdAt: Date;
 
   constructor(props: MatchEventProps) {
@@ -40,6 +42,7 @@ export class MatchEvent {
     this.type = props.type;
     this.minuteOrPeriod = props.minuteOrPeriod;
     this.value = val;
+    this.note = props.note?.trim();
     this.createdAt = props.createdAt ?? new Date();
   }
 }

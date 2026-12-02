@@ -1,12 +1,19 @@
 import { Match } from "@/domain/entities/Match";
-import { ScoringStrategyKey, SportModality } from "@/domain/entities/types";
+import { DisciplineId, ScoringStrategyKey, SportModality } from "@/domain/entities/types";
 import { ValidationError } from "@/domain/errors/DomainError";
 import { IScoringStrategy, MatchPointsResult } from "./IScoringStrategy";
 
 export class FootballScoringStrategy implements IScoringStrategy {
   public readonly key: ScoringStrategyKey;
   public readonly label: string;
+  public readonly description: string;
+  public readonly allowsDraw = true;
   public readonly supportedModalities: readonly SportModality[] = ["FOOTBALL"];
+  public readonly supportedDisciplines: readonly DisciplineId[] = [
+    "FOOTBALL",
+    "EA_FC",
+    "CUSTOM_ESPORT",
+  ];
 
   constructor(
     private readonly winPoints = 3,
@@ -16,6 +23,7 @@ export class FootballScoringStrategy implements IScoringStrategy {
   ) {
     this.key = key;
     this.label = `Fútbol (${winPoints}-${drawPoints}-${lossPoints})`;
+    this.description = `Victoria: ${winPoints} pts · Empate: ${drawPoints} pt(s) · Derrota: ${lossPoints} pts`;
   }
 
   public calculateMatchPoints(match: Match): MatchPointsResult {

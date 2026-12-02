@@ -1,6 +1,7 @@
 import { Tournament } from "@/domain/entities/Tournament";
 import {
   ScoringStrategyKey,
+  StatisticsStrategyKey,
   TieBreakStrategyKey,
   UserRole,
 } from "@/domain/entities/types";
@@ -17,6 +18,7 @@ import { StandingsEngine } from "./StandingsEngine";
 export interface RuleChangeRequest {
   scoringStrategyKey?: ScoringStrategyKey;
   tieBreakOrder?: TieBreakStrategyKey[];
+  statisticsStrategyKey?: StatisticsStrategyKey;
 }
 
 export interface RuleChangePreview {
@@ -43,6 +45,7 @@ export class RulesService {
     tournament.rules.withUpdatedStrategies({
       scoringStrategyKey: nextScoring,
       tieBreakOrder: nextTieBreak,
+      statisticsStrategyKey: request.statisticsStrategyKey,
     });
 
     const currentStandings = this.standingsEngine.calculateStandings(tournament);
@@ -94,6 +97,7 @@ export class RulesService {
     const previousRules = {
       scoringStrategyKey: tournament.rules.scoringStrategyKey,
       tieBreakOrder: [...tournament.rules.tieBreakOrder],
+      statisticsStrategyKey: tournament.rules.statisticsStrategyKey,
       version: tournament.rules.version,
     };
 
@@ -108,6 +112,7 @@ export class RulesService {
       const newRules = tournament.rules.withUpdatedStrategies({
         scoringStrategyKey: request.scoringStrategyKey,
         tieBreakOrder: request.tieBreakOrder,
+        statisticsStrategyKey: request.statisticsStrategyKey,
       });
 
       tournament.updateRules(newRules, expectedVersion);
@@ -126,6 +131,7 @@ export class RulesService {
         newValue: {
           scoringStrategyKey: newRules.scoringStrategyKey,
           tieBreakOrder: [...newRules.tieBreakOrder],
+          statisticsStrategyKey: newRules.statisticsStrategyKey,
           version: newRules.version,
         },
       });

@@ -1,16 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
-import { TournamentBuilder } from "@/domain/builder/TournamentBuilder";
 import { Participant } from "@/domain/entities/Participant";
 import { Player } from "@/domain/entities/Player";
 import {
+  DISCIPLINE_CATALOG,
+  DisciplineCategory,
+  DisciplineId,
   MatchEventType,
   MatchScore,
   ScoringStrategyKey,
+  SeriesFormat,
   SportModality,
+  StatisticsStrategyKey,
   TieBreakStrategyKey,
   TournamentFormat,
   TournamentPhaseConfig,
   UserRole,
+  modalityToDisciplineId,
 } from "@/domain/entities/types";
 import { DomainError } from "@/domain/errors/DomainError";
 import { getMdgtyedContainer } from "@/infrastructure/MdgtyedContainer";
@@ -61,10 +66,16 @@ function serializeView(tournamentId?: string, viewerRole: UserRole = "ORGANIZER"
     tournaments: visibleTournaments.map((t) => ({
       id: t.id,
       name: t.name,
+      organizer: t.organizer,
+      category: t.category,
+      disciplineId: t.disciplineId,
       modality: t.modality,
       format: t.format,
+      seriesFormat: t.seriesFormat,
       status: t.getStatus(),
       isPublished: t.getIsPublished(),
+      participantCount: t.getParticipants().length,
+      maxParticipants: t.capacity.max,
     })),
     selected: accessRestricted ? null : InMemoryTournamentRepository.serialize(selected),
     accessRestricted,
@@ -103,34 +114,68 @@ export async function POST(request: NextRequest) {
 
     switch (action) {
       case "CREATE_TOURNAMENT": {
-        if (role !== "ORGANIZER") {
-          return NextResponse.json(
-            { error: "Solo un Organizador puede crear torneos." },
-            { status: 403 }
-          );
-        }
-        const builder = new TournamentBuilder();
-        const tournament = builder
-          .setName(String(body.name ?? ""))
-          .setModality(body.modality as SportModality)
-          .setFormat(body.format as TournamentFormat)
-          .setCapacity(Number(body.minParticipants), Number(body.maxParticipants))
-          .setPhases((body.phases as TournamentPhaseConfig[]) ?? [])
-          .setScoringStrategy(body.scoringStrategyKey as ScoringStrategyKey)
-          .setTieBreakOrder((body.tieBreakOrder as TieBreakStrategyKey[]) ?? [])
-          .setPublished(Boolean(body.isPublished))
-          .build();
+        const disciplineId: DisciplineId =
+          (body.disciplineId as DisciplineId | undefined) ??
+          modalityToDisciplineId((body.modality as SportModality | undefined) ?? "FOOTBALL");
+        const meta = DISCIPLINE_CATALOG[disciplineId];
+        const category =
+          (body.category as DisciplineCategory | undefined) ?? meta.category;
+        const seriesFormat =
+          (body.seriesFormat as SeriesFormat | undefined) ?? meta.defaultSeriesFormat;
+        const initialParticipantsRaw = Array.isArray(body.initialParticipants)
+          ? (body.initialParticipants as Array<{
+              id?: string;
+              name: string;
+              shortName?: string;
+              players?: string[];
+            }>)
+          : [];
 
-        container.tournamentRepo.save(tournament);
-        container.auditService.record({
-          tournamentId: tournament.id,
-          entityType: "TOURNAMENT",
-          entityId: tournament.id,
-          action: "BUILD_TOURNAMENT",
-          actor,
-          role,
-          reason: "Creación de torneo mediante TournamentWizard + TournamentBuilder",
+        const initialParticipants = initialParticipantsRaw.map((item, idx) => {
+          const pId =
+            item.id || `prt_${Date.now().toString(36)}_${idx}_${Math.random().toString(36).slice(2, 5)}`;
+          const players = (item.players ?? []).map(
+            (plName, pIdx) =>
+              new Player({
+                id: `${pId}_p${pIdx + 1}`,
+                name: plName,
+                participantId: pId,
+                ign: category === "ESPORTS" ? plName : undefined,
+              })
+          );
+          return new Participant({
+            id: pId,
+            name: item.name,
+            shortName: item.shortName,
+            players,
+          });
         });
+
+        const tournament = container.tournamentService.createTournament(
+          {
+            name: String(body.name ?? ""),
+            organizer: String(body.organizer ?? actor),
+            isPublished: Boolean(body.isPublished),
+            category,
+            disciplineId,
+            format: body.format as TournamentFormat,
+            seriesFormat,
+            maxParticipants: Number(body.maxParticipants ?? 8),
+            minParticipants: body.minParticipants
+              ? Number(body.minParticipants)
+              : undefined,
+            groupsCount: body.groupsCount ? Number(body.groupsCount) : undefined,
+            phases: (body.phases as TournamentPhaseConfig[] | undefined) ?? undefined,
+            scoringStrategyKey: body.scoringStrategyKey as ScoringStrategyKey,
+            tieBreakOrder: (body.tieBreakOrder as TieBreakStrategyKey[]) ?? [],
+            statisticsStrategyKey: body.statisticsStrategyKey as
+              | StatisticsStrategyKey
+              | undefined,
+            initialParticipants,
+          },
+          actor,
+          role
+        );
 
         return NextResponse.json(serializeView(tournament.id, role));
       }
@@ -145,8 +190,20 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(serializeView(tournamentId, role));
       }
 
+      case "REOPEN_REGISTRATION": {
+        container.participantService.reopenRegistration(tournamentId!, actor, role);
+        return NextResponse.json(serializeView(tournamentId, role));
+      }
+
+      case "SEED_DEMO_PARTICIPANTS": {
+        container.participantService.seedDemoParticipants(tournamentId!, actor, role);
+        return NextResponse.json(serializeView(tournamentId, role));
+      }
+
       case "REGISTER_PARTICIPANT": {
-        const pId = String(body.participantId || `prt_${Date.now().toString(36)}`);
+        const pId = String(
+          body.participantId || `prt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`
+        );
         const pName = String(body.participantName ?? "");
         const playerNames = Array.isArray(body.players)
           ? body.players.map((x) => String(x)).filter((x) => x.trim().length > 0)
@@ -162,6 +219,7 @@ export async function POST(request: NextRequest) {
         const participant = new Participant({
           id: pId,
           name: pName,
+          shortName: body.shortName ? String(body.shortName) : undefined,
           players,
         });
         container.participantService.registerParticipant(
@@ -173,8 +231,23 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(serializeView(tournamentId, role));
       }
 
+      case "REMOVE_PARTICIPANT": {
+        container.participantService.removeParticipant(
+          tournamentId!,
+          String(body.participantId),
+          actor,
+          role
+        );
+        return NextResponse.json(serializeView(tournamentId, role));
+      }
+
       case "GENERATE_FIXTURE": {
         container.participantService.generateFixture(tournamentId!, actor, role);
+        return NextResponse.json(serializeView(tournamentId, role));
+      }
+
+      case "GENERATE_SWISS_ROUND": {
+        container.participantService.generateSwissNextRound(tournamentId!, actor, role);
         return NextResponse.json(serializeView(tournamentId, role));
       }
 
@@ -310,6 +383,7 @@ export async function POST(request: NextRequest) {
             playerId: body.playerId ? String(body.playerId) : undefined,
             type: body.eventType as MatchEventType,
             minuteOrPeriod: Number(body.minuteOrPeriod ?? 1),
+            value: body.value ? Number(body.value) : 1,
           },
           actor,
           role

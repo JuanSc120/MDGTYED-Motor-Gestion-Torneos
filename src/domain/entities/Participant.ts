@@ -1,17 +1,31 @@
 import { ValidationError } from "@/domain/errors/DomainError";
 import { Player } from "./Player";
 
+export type CrestStyle = "shield" | "hexagon" | "wing" | "crest";
+
 export interface ParticipantProps {
   id: string;
   name: string;
   shortName?: string;
+  tag?: string;
+  primaryColor?: string;
+  secondaryColor?: string;
+  crestStyle?: CrestStyle;
   players?: Player[];
+  seed?: number;
+  region?: string;
 }
 
 export class Participant {
   public readonly id: string;
   public readonly name: string;
   public readonly shortName: string;
+  public readonly tag: string;
+  public readonly primaryColor: string;
+  public readonly secondaryColor: string;
+  public readonly crestStyle: CrestStyle;
+  public readonly seed?: number;
+  public readonly region?: string;
   private readonly players: Player[];
 
   constructor(props: ParticipantProps) {
@@ -23,14 +37,23 @@ export class Participant {
     }
     this.id = props.id.trim();
     this.name = props.name.trim();
-    this.shortName =
-      props.shortName?.trim() ||
+    const computedTag =
+      props.tag?.trim().toUpperCase() ||
+      props.shortName?.trim().toUpperCase() ||
       this.name
         .split(/\s+/)
         .map((w) => w[0]?.toUpperCase() ?? "")
         .join("")
         .slice(0, 4) ||
       this.name.slice(0, 3).toUpperCase();
+
+    this.shortName = props.shortName?.trim() || computedTag;
+    this.tag = computedTag.slice(0, 4);
+    this.primaryColor = props.primaryColor?.trim() || "#10B981";
+    this.secondaryColor = props.secondaryColor?.trim() || "#0F172A";
+    this.crestStyle = props.crestStyle ?? "shield";
+    this.seed = props.seed;
+    this.region = props.region?.trim();
     this.players = [];
 
     if (props.players) {
@@ -50,6 +73,19 @@ export class Participant {
       throw new ValidationError(`El jugador con ID ${player.id} ya está registrado.`);
     }
     this.players.push(player);
+  }
+
+  public replacePlayer(player: Player): void {
+    if (player.participantId !== this.id) {
+      throw new ValidationError(
+        `El jugador ${player.name} no pertenece al participante ${this.name}.`
+      );
+    }
+    const idx = this.players.findIndex((p) => p.id === player.id);
+    if (idx === -1) {
+      throw new ValidationError(`No se encontró al jugador ${player.id}.`);
+    }
+    this.players[idx] = player;
   }
 
   public getPlayers(): readonly Player[] {

@@ -1,7 +1,7 @@
 import type { Match } from "@/domain/entities/Match";
 import type { MatchEvent } from "@/domain/entities/MatchEvent";
 import type { Tournament } from "@/domain/entities/Tournament";
-import { MODALITY_ALLOWED_EVENTS, MatchScore, MatchStatusName } from "@/domain/entities/types";
+import { MatchScore, MatchStatusName, getBestOfCount } from "@/domain/entities/types";
 import { InvalidStateTransitionError, ValidationError } from "@/domain/errors/DomainError";
 import { IMatchState } from "./IMatchState";
 import { HalftimeMatchState } from "./HalftimeMatchState";
@@ -23,7 +23,7 @@ export class LiveMatchState implements IMatchState {
     }
     if (!tournament.rules.allowsHalftime) {
       throw new InvalidStateTransitionError(
-        `La modalidad ${tournament.modality} no admite entretiempo.`
+        `La disciplina ${tournament.disciplineId} no admite entretiempo o cambio de mapa.`
       );
     }
     match.setState(new HalftimeMatchState());
@@ -77,10 +77,10 @@ export class LiveMatchState implements IMatchState {
         `Operación bloqueada: el torneo está en estado ${tournament.getStatus()}.`
       );
     }
-    const allowedEvents = MODALITY_ALLOWED_EVENTS[tournament.modality];
+    const allowedEvents = tournament.getAllowedEvents();
     if (!allowedEvents.includes(event.type)) {
       throw new ValidationError(
-        `El evento ${event.type} no es compatible con la modalidad ${tournament.modality}.`
+        `El evento ${event.type} no es compatible con la disciplina ${tournament.disciplineId}.`
       );
     }
     if (
@@ -110,17 +110,40 @@ export class LiveMatchState implements IMatchState {
     if (score.home < 0 || score.away < 0) {
       throw new ValidationError("El marcador no puede contener valores negativos.");
     }
-    if (tournament.modality === "SETS") {
-      if (!score.sets || score.sets.length === 0) {
+
+    const partials = score.periods ?? score.sets;
+    if (tournament.disciplineId === "VOLLEYBALL_SETS") {
+      if (!partials || partials.length === 0) {
         throw new ValidationError("La modalidad por sets requiere registrar el detalle por sets.");
       }
-      for (const s of score.sets) {
+      for (const s of partials) {
         if (!Number.isInteger(s.home) || !Number.isInteger(s.away) || s.home < 0 || s.away < 0) {
           throw new ValidationError("Los puntos de cada set deben ser enteros no negativos.");
         }
         if (s.home === s.away) {
           throw new ValidationError("Un set no puede finalizar empatado.");
         }
+      }
+    } else if (partials && partials.length > 0) {
+      for (const p of partials) {
+        if (!Number.isInteger(p.home) || !Number.isInteger(p.away) || p.home < 0 || p.away < 0) {
+          throw new ValidationError(
+            "Los marcadores por parcial o mapa deben ser enteros no negativos."
+          );
+        }
+      }
+    }
+
+    if (
+      tournament.seriesFormat === "BO1" ||
+      tournament.seriesFormat === "BO3" ||
+      tournament.seriesFormat === "BO5"
+    ) {
+      const maxWins = Math.ceil(getBestOfCount(tournament.seriesFormat) / 2);
+      if (score.home > maxWins || score.away > maxWins) {
+        throw new ValidationError(
+          `En formato ${tournament.seriesFormat}, un participante no puede ganar más de ${maxWins} mapa(s)/set(s).`
+        );
       }
     }
   }
@@ -133,7 +156,7 @@ export class LiveMatchState implements IMatchState {
     LiveMatchState.validateScoreForModality(score, tournament);
     if ((!tournament.rules.allowsDraw || isKnockoutMatch) && score.home === score.away) {
       throw new ValidationError(
-        "Este encuentro no puede finalizar en empate según la modalidad o fase eliminatoria."
+        "Este encuentro no puede finalizar en empate según la disciplina o fase eliminatoria."
       );
     }
   }

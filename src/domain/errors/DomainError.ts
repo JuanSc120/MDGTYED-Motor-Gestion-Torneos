@@ -18,6 +18,20 @@ export class ValidationError extends DomainError {
   }
 }
 
+export class TournamentConfigurationError extends ValidationError {
+  public readonly fieldErrors: Record<string, string>;
+
+  constructor(
+    message: string,
+    fieldErrors: Record<string, string>,
+    details: string[] = Object.values(fieldErrors)
+  ) {
+    super(message, details);
+    this.name = "TournamentConfigurationError";
+    this.fieldErrors = fieldErrors;
+  }
+}
+
 export class InvalidStateTransitionError extends DomainError {
   constructor(message: string) {
     super(message, "INVALID_STATE_TRANSITION");

@@ -1,13 +1,14 @@
 @import "tailwindcss";
 
 :root {
-  --surface: #f8fafc;
-  --surface-card: #ffffff;
-  --text-primary: #0f172a;
-  --text-muted: #475569;
-  --accent: #0f766e;
-  --accent-strong: #115e59;
-  --border-subtle: #cbd5e1;
+  --surface: #090d16;
+  --surface-card: #0f1623;
+  --surface-elevated: #131b2e;
+  --text-primary: #f1f5f9;
+  --text-muted: #94a3b8;
+  --accent: #10b981;
+  --accent-strong: #34d399;
+  --border-subtle: rgba(255, 255, 255, 0.1);
 }
 
 body {
@@ -17,35 +18,22 @@ body {
   line-height: 1.5;
 }
 
-/* Accessible focus outlines (modern-web-guidance forms & accessibility) */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
 :is(a, button, input, select, textarea, [tabindex]):focus-visible {
-  outline: 3px solid #0b57d0;
+  outline: 2px solid #38bdf8;
   outline-offset: 2px;
 }
 
-/* Accessible tablist underline indicator (modern-web-guidance tabs) */
-[role="tab"] {
-  position: relative;
-}
-
-[role="tab"][aria-selected="true"] {
-  color: var(--accent-strong);
-}
-
-[role="tab"][aria-selected="true"]::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  border-block-end: 3px solid var(--accent);
-}
-
-/* Responsive data table with sticky headers & container query stacked cards (modern-web-guidance responsive-table) */
+/* Responsive competitive data table */
 .table-wrapper {
   overflow: auto;
   max-inline-size: 100%;
   max-block-size: min(560px, 75vh);
   container-type: inline-size;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 0.75rem;
   background: var(--surface-card);
 }
@@ -54,18 +42,23 @@ body {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .standings-table thead th {
   position: sticky;
   inset-block-start: 0;
   z-index: 2;
-  background: #f1f5f9;
-  color: #0f172a;
-  border-block-end: 1px solid var(--border-subtle);
+  background: #131b2e;
+  color: #cbd5e1;
+  border-block-end: 1px solid rgba(255, 255, 255, 0.1);
   padding: 0.75rem 0.875rem;
   text-align: start;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -74,17 +67,24 @@ body {
   inset-inline-start: 0;
   z-index: 1;
   background: var(--surface-card);
-  border-block-end: 1px solid #e2e8f0;
+  border-block-end: 1px solid rgba(255, 255, 255, 0.06);
   padding: 0.75rem 0.875rem;
   text-align: start;
   font-weight: 600;
+  color: #f8fafc;
   white-space: nowrap;
 }
 
 .standings-table tbody td {
-  border-block-end: 1px solid #e2e8f0;
+  border-block-end: 1px solid rgba(255, 255, 255, 0.06);
   padding: 0.75rem 0.875rem;
+  color: #cbd5e1;
   white-space: nowrap;
+}
+
+.standings-table tbody tr:hover th,
+.standings-table tbody tr:hover td {
+  background: #131b2e;
 }
 
 @container (width < 600px) {
@@ -102,8 +102,8 @@ body {
   }
 
   .standings-table tbody tr {
-    margin-block-end: 1rem;
-    border: 1px solid var(--border-subtle);
+    margin-block-end: 0.75rem;
+    border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 0.5rem;
     overflow: hidden;
   }
@@ -112,7 +112,7 @@ body {
     position: sticky;
     inset-block-start: 0;
     z-index: 2;
-    background: #f1f5f9;
+    background: #131b2e;
   }
 
   .standings-table tbody td {
@@ -126,5 +126,20 @@ body {
     content: attr(data-label) ": ";
     font-weight: 600;
     color: var(--text-muted);
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-surface {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
   }
 }

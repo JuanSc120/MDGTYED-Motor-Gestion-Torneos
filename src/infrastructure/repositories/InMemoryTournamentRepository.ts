@@ -5,15 +5,26 @@ import { Player } from "@/domain/entities/Player";
 import { Tournament } from "@/domain/entities/Tournament";
 import { TournamentRules } from "@/domain/entities/TournamentRules";
 import {
+  BracketSide,
+  CrestStyle,
+  DISCIPLINE_CATALOG,
+  DisciplineCategory,
+  DisciplineId,
+  DisciplineRuntimeConfig,
+  LegacyTournamentFormat,
   MatchScore,
   MatchStatusName,
   ScoringStrategyKey,
+  SeriesFormat,
   SportModality,
+  StatisticsStrategyKey,
   TieBreakStrategyKey,
   TournamentCapacity,
   TournamentFormat,
   TournamentPhaseConfig,
   TournamentStatusName,
+  modalityToDisciplineId,
+  normalizeTournamentFormat,
 } from "@/domain/entities/types";
 import { DraftState } from "@/domain/state/tournament/DraftState";
 import { RegistrationOpenState } from "@/domain/state/tournament/RegistrationOpenState";
@@ -31,14 +42,25 @@ import { IMatchState } from "@/domain/state/match/IMatchState";
 export interface SerializedTournament {
   id: string;
   name: string;
+  organizer: string;
+  category: DisciplineCategory;
+  disciplineId: DisciplineId;
   modality: SportModality;
   format: TournamentFormat;
+  seriesFormat: SeriesFormat;
+  groupsCount?: number;
   capacity: TournamentCapacity;
   phases: TournamentPhaseConfig[];
+  disciplineConfig?: DisciplineRuntimeConfig;
+  createdAt: string;
   rules: {
+    disciplineId: DisciplineId;
+    category: DisciplineCategory;
     modality: SportModality;
+    seriesFormat: SeriesFormat;
     scoringStrategyKey: ScoringStrategyKey;
     tieBreakOrder: TieBreakStrategyKey[];
+    statisticsStrategyKey: StatisticsStrategyKey;
     version: number;
     bestOfSets: number;
   };
@@ -50,12 +72,19 @@ export interface SerializedTournament {
     id: string;
     name: string;
     shortName: string;
+    tag: string;
+    primaryColor: string;
+    secondaryColor: string;
+    crestStyle: CrestStyle;
+    seed?: number;
+    region?: string;
     players: Array<{
       id: string;
       name: string;
       participantId: string;
       number?: number;
       position?: string;
+      ign?: string;
     }>;
   }>;
   matches: Array<{
@@ -68,6 +97,14 @@ export interface SerializedTournament {
     awayParticipantId: string | null;
     isKnockoutMatch: boolean;
     isBye: boolean;
+    bracketSide?: BracketSide;
+    matchLabel?: string;
+    matchOrder?: number;
+    seriesFormat?: SeriesFormat;
+    nextWinnerMatchId?: string | null;
+    nextWinnerSlot?: "home" | "away";
+    nextLoserMatchId?: string | null;
+    nextLoserSlot?: "home" | "away";
     state: MatchStatusName;
     previousSuspendedState?: MatchStatusName;
     suspensionReason?: string;
@@ -80,6 +117,7 @@ export interface SerializedTournament {
       type: MatchEvent["type"];
       minuteOrPeriod: number;
       value: number;
+      note?: string;
       createdAt: string;
     }>;
   }>;
@@ -95,7 +133,7 @@ export interface ITournamentRepository {
 }
 
 export class InMemoryTournamentRepository implements ITournamentRepository {
-  private readonly store = new Map<string, SerializedTournament>();
+  protected readonly store = new Map<string, SerializedTournament>();
 
   public save(tournament: Tournament): void {
     this.store.set(tournament.id, InMemoryTournamentRepository.serialize(tournament));
@@ -132,14 +170,32 @@ export class InMemoryTournamentRepository implements ITournamentRepository {
     return {
       id: tournament.id,
       name: tournament.name,
+      organizer: tournament.organizer,
+      category: tournament.category,
+      disciplineId: tournament.disciplineId,
       modality: tournament.modality,
       format: tournament.format,
+      seriesFormat: tournament.seriesFormat,
+      groupsCount: tournament.groupsCount,
       capacity: { ...tournament.capacity },
       phases: tournament.phases.map((p) => ({ ...p })),
+      disciplineConfig: tournament.disciplineConfig
+        ? {
+            ...tournament.disciplineConfig,
+            mapPool: tournament.disciplineConfig.mapPool
+              ? [...tournament.disciplineConfig.mapPool]
+              : undefined,
+          }
+        : undefined,
+      createdAt: tournament.createdAt,
       rules: {
+        disciplineId: tournament.rules.disciplineId,
+        category: tournament.rules.category,
         modality: tournament.rules.modality,
+        seriesFormat: tournament.rules.seriesFormat,
         scoringStrategyKey: tournament.rules.scoringStrategyKey,
         tieBreakOrder: [...tournament.rules.tieBreakOrder],
+        statisticsStrategyKey: tournament.rules.statisticsStrategyKey,
         version: tournament.rules.version,
         bestOfSets: tournament.rules.bestOfSets,
       },
@@ -151,12 +207,19 @@ export class InMemoryTournamentRepository implements ITournamentRepository {
         id: p.id,
         name: p.name,
         shortName: p.shortName,
+        tag: p.tag,
+        primaryColor: p.primaryColor,
+        secondaryColor: p.secondaryColor,
+        crestStyle: p.crestStyle,
+        seed: p.seed,
+        region: p.region,
         players: p.getPlayers().map((pl) => ({
           id: pl.id,
           name: pl.name,
           participantId: pl.participantId,
           number: pl.number,
           position: pl.position,
+          ign: pl.ign,
         })),
       })),
       matches: tournament.getMatches().map((m) => {
@@ -175,6 +238,14 @@ export class InMemoryTournamentRepository implements ITournamentRepository {
           awayParticipantId: m.awayParticipantId,
           isKnockoutMatch: m.isKnockoutMatch,
           isBye: m.isBye,
+          bracketSide: m.bracketSide,
+          matchLabel: m.matchLabel,
+          matchOrder: m.matchOrder,
+          seriesFormat: m.seriesFormat,
+          nextWinnerMatchId: m.nextWinnerMatchId,
+          nextWinnerSlot: m.nextWinnerSlot,
+          nextLoserMatchId: m.nextLoserMatchId,
+          nextLoserSlot: m.nextLoserSlot,
           state: m.getStatus(),
           previousSuspendedState: prevName,
           suspensionReason: m.getSuspensionReason(),
@@ -187,6 +258,7 @@ export class InMemoryTournamentRepository implements ITournamentRepository {
             type: ev.type,
             minuteOrPeriod: ev.minuteOrPeriod,
             value: ev.value,
+            note: ev.note,
             createdAt: ev.createdAt.toISOString(),
           })),
         };
@@ -195,10 +267,17 @@ export class InMemoryTournamentRepository implements ITournamentRepository {
   }
 
   public static deserialize(raw: SerializedTournament): Tournament {
+    const resolvedDiscipline: DisciplineId =
+      raw.disciplineId ?? modalityToDisciplineId(raw.modality ?? "FOOTBALL");
+    const meta = DISCIPLINE_CATALOG[resolvedDiscipline];
+
     const rules = new TournamentRules({
-      modality: raw.rules.modality,
+      disciplineId: raw.rules.disciplineId ?? resolvedDiscipline,
+      category: raw.rules.category ?? meta.category,
+      seriesFormat: raw.rules.seriesFormat ?? raw.seriesFormat ?? meta.defaultSeriesFormat,
       scoringStrategyKey: raw.rules.scoringStrategyKey,
       tieBreakOrder: raw.rules.tieBreakOrder,
+      statisticsStrategyKey: raw.rules.statisticsStrategyKey ?? meta.defaultStatisticsKey,
       version: raw.rules.version,
       bestOfSets: raw.rules.bestOfSets,
     });
@@ -206,13 +285,19 @@ export class InMemoryTournamentRepository implements ITournamentRepository {
     const tournament = new Tournament({
       id: raw.id,
       name: raw.name,
-      modality: raw.modality,
-      format: raw.format,
+      organizer: raw.organizer,
+      category: raw.category ?? meta.category,
+      disciplineId: resolvedDiscipline,
+      format: normalizeTournamentFormat(raw.format as TournamentFormat | LegacyTournamentFormat),
+      seriesFormat: raw.seriesFormat ?? rules.seriesFormat,
+      groupsCount: raw.groupsCount,
       capacity: raw.capacity,
       phases: raw.phases,
+      disciplineConfig: raw.disciplineConfig,
       rules,
       isPublished: raw.isPublished,
       initialState: this.restoreTournamentState(raw.state),
+      createdAt: raw.createdAt,
     });
 
     tournament.setRegistrationClosed(raw.registrationClosed);
@@ -226,6 +311,7 @@ export class InMemoryTournamentRepository implements ITournamentRepository {
             participantId: pl.participantId,
             number: pl.number,
             position: pl.position,
+            ign: pl.ign,
           })
       );
       tournament.addInternalParticipant(
@@ -233,6 +319,12 @@ export class InMemoryTournamentRepository implements ITournamentRepository {
           id: p.id,
           name: p.name,
           shortName: p.shortName,
+          tag: p.tag,
+          primaryColor: p.primaryColor,
+          secondaryColor: p.secondaryColor,
+          crestStyle: p.crestStyle,
+          seed: p.seed,
+          region: p.region,
           players,
         })
       );
@@ -249,6 +341,14 @@ export class InMemoryTournamentRepository implements ITournamentRepository {
         awayParticipantId: m.awayParticipantId,
         isKnockoutMatch: m.isKnockoutMatch,
         isBye: m.isBye,
+        bracketSide: m.bracketSide,
+        matchLabel: m.matchLabel,
+        matchOrder: m.matchOrder,
+        seriesFormat: m.seriesFormat,
+        nextWinnerMatchId: m.nextWinnerMatchId,
+        nextWinnerSlot: m.nextWinnerSlot,
+        nextLoserMatchId: m.nextLoserMatchId,
+        nextLoserSlot: m.nextLoserSlot,
         initialState: this.restoreMatchState(m.state, m.previousSuspendedState),
       });
       match.setInternalScore(m.score);
@@ -263,6 +363,7 @@ export class InMemoryTournamentRepository implements ITournamentRepository {
             type: ev.type,
             minuteOrPeriod: ev.minuteOrPeriod,
             value: ev.value,
+            note: ev.note,
             createdAt: new Date(ev.createdAt),
           })
         );
