@@ -5,8 +5,8 @@ import {
 } from "./InMemoryTournamentRepository";
 import { AuditLogEntry, InMemoryAuditRepository } from "./InMemoryAuditRepository";
 
-const TOURNAMENTS_STORAGE_KEY = "mdgtyed_tournaments_v2";
-const AUDIT_STORAGE_KEY = "mdgtyed_audit_v2";
+const TOURNAMENTS_STORAGE_KEY = "mdgtyed_tournaments_v4";
+const AUDIT_STORAGE_KEY = "mdgtyed_audit_v4";
 
 function hasBrowserStorage(): boolean {
   return (

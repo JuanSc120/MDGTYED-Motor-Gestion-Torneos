@@ -3,6 +3,20 @@ import { Player } from "./Player";
 
 export type CrestStyle = "shield" | "hexagon" | "wing" | "crest";
 
+export type CrestIcon =
+  | "phoenix"
+  | "wolf"
+  | "dragon"
+  | "crown"
+  | "bolt"
+  | "star"
+  | "eagle"
+  | "skull"
+  | "tiger"
+  | "classic"
+  | "trident"
+  | "lion";
+
 export interface ParticipantProps {
   id: string;
   name: string;
@@ -11,6 +25,8 @@ export interface ParticipantProps {
   primaryColor?: string;
   secondaryColor?: string;
   crestStyle?: CrestStyle;
+  crestIcon?: CrestIcon;
+  customLogoUrl?: string;
   players?: Player[];
   seed?: number;
   region?: string;
@@ -24,6 +40,8 @@ export class Participant {
   public readonly primaryColor: string;
   public readonly secondaryColor: string;
   public readonly crestStyle: CrestStyle;
+  public readonly crestIcon?: CrestIcon;
+  public readonly customLogoUrl?: string;
   public readonly seed?: number;
   public readonly region?: string;
   private readonly players: Player[];
@@ -52,6 +70,8 @@ export class Participant {
     this.primaryColor = props.primaryColor?.trim() || "#10B981";
     this.secondaryColor = props.secondaryColor?.trim() || "#0F172A";
     this.crestStyle = props.crestStyle ?? "shield";
+    this.crestIcon = props.crestIcon;
+    this.customLogoUrl = props.customLogoUrl?.trim() || undefined;
     this.seed = props.seed;
     this.region = props.region?.trim();
     this.players = [];

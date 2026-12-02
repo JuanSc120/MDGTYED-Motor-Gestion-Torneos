@@ -320,10 +320,10 @@ describe("Multideporte, Esports, Bo3, Doble Eliminación y KDA", () => {
     expect(awayPlayer.kda).toBe(15);
   });
 
-  it("SwissStageGenerator empareja rondas sin repetir rivales y SeedDataInitializer precarga 2 torneos", () => {
+  it("SwissStageGenerator empareja rondas sin repetir rivales y SeedDataInitializer precarga 6 torneos", () => {
     const container = buildContainer({ useLocalStorage: false, seed: true });
     const all = container.tournamentService.listTournaments();
-    expect(all.length).toBe(2);
+    expect(all.length).toBe(6);
     expect(all.some((t) => t.disciplineId === "FOOTBALL")).toBe(true);
     expect(all.some((t) => t.disciplineId === "VALORANT" && t.format === "DOUBLE_ELIMINATION")).toBe(
       true

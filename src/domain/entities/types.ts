@@ -31,7 +31,7 @@ import type {
   ScoringStrategyKey,
 } from "./Discipline";
 
-export type { CrestStyle } from "./Participant";
+export type { CrestIcon, CrestStyle } from "./Participant";
 
 export interface DisciplineRuntimeConfig {
   mapPool?: string[];
@@ -39,6 +39,9 @@ export interface DisciplineRuntimeConfig {
   periodDurationMinutes?: number;
   periodsCount?: number;
   pointsPerSet?: number;
+  dateRange?: string;
+  location?: string;
+  prizePool?: string;
 }
 
 export const DISCIPLINE_MAP_POOLS: Partial<Record<DisciplineId, readonly string[]>> = {

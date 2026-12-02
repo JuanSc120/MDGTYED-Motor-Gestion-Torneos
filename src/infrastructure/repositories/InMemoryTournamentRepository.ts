@@ -6,6 +6,7 @@ import { Tournament } from "@/domain/entities/Tournament";
 import { TournamentRules } from "@/domain/entities/TournamentRules";
 import {
   BracketSide,
+  CrestIcon,
   CrestStyle,
   DISCIPLINE_CATALOG,
   DisciplineCategory,
@@ -76,6 +77,8 @@ export interface SerializedTournament {
     primaryColor: string;
     secondaryColor: string;
     crestStyle: CrestStyle;
+    crestIcon?: CrestIcon;
+    customLogoUrl?: string;
     seed?: number;
     region?: string;
     players: Array<{
@@ -211,6 +214,8 @@ export class InMemoryTournamentRepository implements ITournamentRepository {
         primaryColor: p.primaryColor,
         secondaryColor: p.secondaryColor,
         crestStyle: p.crestStyle,
+        crestIcon: p.crestIcon,
+        customLogoUrl: p.customLogoUrl,
         seed: p.seed,
         region: p.region,
         players: p.getPlayers().map((pl) => ({
@@ -323,6 +328,8 @@ export class InMemoryTournamentRepository implements ITournamentRepository {
           primaryColor: p.primaryColor,
           secondaryColor: p.secondaryColor,
           crestStyle: p.crestStyle,
+          crestIcon: p.crestIcon,
+          customLogoUrl: p.customLogoUrl,
           seed: p.seed,
           region: p.region,
           players,

@@ -3,7 +3,7 @@ import { EventService } from "@/application/services/EventService";
 import { ParticipantService } from "@/application/services/ParticipantService";
 import { ScoreService } from "@/application/services/ScoreService";
 import { TournamentService } from "@/application/services/TournamentService";
-import { CrestStyle, Participant } from "@/domain/entities/Participant";
+import { CrestIcon, CrestStyle, Participant } from "@/domain/entities/Participant";
 import { Player } from "@/domain/entities/Player";
 import { ITournamentRepository } from "@/infrastructure/repositories/InMemoryTournamentRepository";
 
@@ -16,23 +16,87 @@ export interface SeedDependencies {
   auditService: AuditLogService;
 }
 
+interface ClubSeed {
+  id: string;
+  name: string;
+  tag: string;
+  primaryColor: string;
+  secondaryColor: string;
+  crestStyle: CrestStyle;
+  crestIcon: CrestIcon;
+  players: string[];
+}
+
+function registerClub(
+  deps: SeedDependencies,
+  tournamentId: string,
+  club: ClubSeed,
+  seed: number,
+  isEsports: boolean,
+  actor: string
+): void {
+  const players = club.players.map(
+    (plName, pIdx) =>
+      new Player({
+        id: `${club.id}_p${pIdx + 1}`,
+        name: plName,
+        ign: isEsports ? plName : undefined,
+        participantId: club.id,
+        number: (seed + 1) * 10 + pIdx + 1,
+        position: isEsports
+          ? pIdx === 0
+            ? "Duelist / Carry"
+            : pIdx === 1
+              ? "IGL"
+              : "Flex"
+          : pIdx === 0
+            ? "DEL"
+            : pIdx === 1
+              ? "MED"
+              : "DEF",
+      })
+  );
+
+  deps.participantService.registerParticipant(
+    tournamentId,
+    new Participant({
+      id: club.id,
+      name: club.name,
+      shortName: club.tag,
+      tag: club.tag,
+      primaryColor: club.primaryColor,
+      secondaryColor: club.secondaryColor,
+      crestStyle: club.crestStyle,
+      crestIcon: club.crestIcon,
+      seed,
+      players,
+    }),
+    actor,
+    "ORGANIZER"
+  );
+}
+
 export class SeedDataInitializer {
   public static seedIfEmpty(deps: SeedDependencies): void {
     if (deps.tournamentRepo.findAll().length > 0) {
       return;
     }
-    this.seedFootballUniversityCup(deps);
+    this.seedCopaUniversitariaBogota(deps);
     this.seedVctMastersValorant(deps);
+    this.seedLigaNocturnaEaFc(deps);
+    this.seedTorneoRelampagoSabana(deps);
+    this.seedChallengerSeriesValorant(deps);
+    this.seedCopaInterfacultades(deps);
   }
 
-  private static seedFootballUniversityCup(deps: SeedDependencies): void {
+  private static seedCopaUniversitariaBogota(deps: SeedDependencies): void {
     const id = "trn_copa_universitaria_2026";
     const actor = "Juan Carvajal (Organizador)";
 
     deps.tournamentService.createTournament(
       {
         id,
-        name: "Copa Universitaria de Fútbol 2026",
+        name: "Copa Universitaria Bogotá 2026",
         organizer: "Bienestar Universitario IUC",
         isPublished: true,
         category: "TRADITIONAL_SPORT",
@@ -44,56 +108,29 @@ export class SeedDataInitializer {
         scoringStrategyKey: "FOOTBALL_3_1_0",
         tieBreakOrder: ["GOAL_DIFFERENCE", "HEAD_TO_HEAD", "GOALS_FOR", "FAIR_PLAY"],
         statisticsStrategyKey: "FOOTBALL_STATS",
-        disciplineConfig: { periodDurationMinutes: 45, periodsCount: 2 },
+        disciplineConfig: {
+          periodDurationMinutes: 45,
+          periodsCount: 2,
+          dateRange: "02–24 Nov 2026",
+          location: "Bogotá, CO",
+          prizePool: "Trofeo + $4.000.000 COP",
+        },
         openRegistrationImmediately: true,
       },
       actor,
       "ORGANIZER"
     );
 
-    const teams: Array<{
-      id: string;
-      name: string;
-      shortName: string;
-      primaryColor: string;
-      secondaryColor: string;
-      crestStyle: CrestStyle;
-      players: string[];
-    }> = [
-      { id: "fut_ing", name: "Ingeniería FC", shortName: "ING", primaryColor: "#10B981", secondaryColor: "#064E3B", crestStyle: "shield", players: ["Carlos Ruiz", "Mateo Díaz", "Juan Torres"] },
-      { id: "fut_arq", name: "Arquitectura SC", shortName: "ARQ", primaryColor: "#38BDF8", secondaryColor: "#0C4A6E", crestStyle: "crest", players: ["Luis Mora", "Sofía Gómez", "Daniel Cruz"] },
-      { id: "fut_der", name: "Derecho United", shortName: "DER", primaryColor: "#F59E0B", secondaryColor: "#451A03", crestStyle: "shield", players: ["Andrés Pérez", "Julián Vega", "Tomás Gil"] },
-      { id: "fut_adm", name: "Administración Athletic", shortName: "ADM", primaryColor: "#EF4444", secondaryColor: "#450A0A", crestStyle: "crest", players: ["Camila Rojas", "David León", "Nicolás Paz"] },
+    const clubs: ClubSeed[] = [
+      { id: "fut_sab", name: "Atlético Sabana FC", tag: "SAB", primaryColor: "#10B981", secondaryColor: "#064E3B", crestStyle: "shield", crestIcon: "lion", players: ["Camilo Pardo", "Mateo Díaz", "Juan Torres"] },
+      { id: "fut_rcap", name: "Real Capital", tag: "RCAP", primaryColor: "#F59E0B", secondaryColor: "#1E293B", crestStyle: "crest", crestIcon: "crown", players: ["Andrés Pérez", "Julián Vega", "Tomás Gil"] },
+      { id: "fut_mon", name: "Deportivo Monserrate", tag: "MON", primaryColor: "#06B6D4", secondaryColor: "#0F172A", crestStyle: "shield", crestIcon: "eagle", players: ["Luis Mora", "Sofía Gómez", "Daniel Cruz"] },
+      { id: "fut_bog", name: "Bogotá United", tag: "BOG", primaryColor: "#EF4444", secondaryColor: "#18181B", crestStyle: "crest", crestIcon: "classic", players: ["Camila Rojas", "David León", "Nicolás Paz"] },
+      { id: "fut_and", name: "Andes Sporting", tag: "AND", primaryColor: "#3B82F6", secondaryColor: "#0B1120", crestStyle: "shield", crestIcon: "phoenix", players: ["Sebastián Cano", "Gabriel Ortiz", "Felipe Reyes"] },
+      { id: "fut_est", name: "Estrella del Norte", tag: "EST", primaryColor: "#A855F7", secondaryColor: "#1E1B4B", crestStyle: "crest", crestIcon: "star", players: ["Paula Méndez", "Esteban Lara", "Simón Vargas"] },
     ];
 
-    teams.forEach((team, idx) => {
-      const players = team.players.map(
-        (plName, pIdx) =>
-          new Player({
-            id: `${team.id}_p${pIdx + 1}`,
-            name: plName,
-            participantId: team.id,
-            number: (idx + 1) * 10 + pIdx + 1,
-            position: pIdx === 0 ? "DEL" : pIdx === 1 ? "MED" : "DEF",
-          })
-      );
-      deps.participantService.registerParticipant(
-        id,
-        new Participant({
-          id: team.id,
-          name: team.name,
-          shortName: team.shortName,
-          tag: team.shortName,
-          primaryColor: team.primaryColor,
-          secondaryColor: team.secondaryColor,
-          crestStyle: team.crestStyle,
-          players,
-        }),
-        actor,
-        "ORGANIZER"
-      );
-    });
-
+    clubs.forEach((c, idx) => registerClub(deps, id, c, idx + 1, false, actor));
     deps.participantService.closeRegistration(id, actor, "ORGANIZER");
     deps.participantService.generateFixture(id, actor, "ORGANIZER");
     deps.participantService.startTournament(id, actor, "ORGANIZER");
@@ -103,65 +140,25 @@ export class SeedDataInitializer {
     const m1 = matches[1];
     const m2 = matches[2];
 
-    if (m0 && m0.homeParticipantId && m0.awayParticipantId) {
+    if (m0?.homeParticipantId && m0.awayParticipantId) {
       deps.scoreService.startMatch(id, m0.id, "Árbitro Central", "REFEREE");
       deps.eventService.registerEvent(
-        {
-          tournamentId: id,
-          matchId: m0.id,
-          participantId: m0.homeParticipantId,
-          playerId: `${m0.homeParticipantId}_p1`,
-          type: "GOAL",
-          minuteOrPeriod: 19,
-        },
+        { tournamentId: id, matchId: m0.id, participantId: m0.homeParticipantId, playerId: `${m0.homeParticipantId}_p1`, type: "GOAL", minuteOrPeriod: 19 },
         "Árbitro Central",
         "REFEREE"
       );
       deps.eventService.registerEvent(
-        {
-          tournamentId: id,
-          matchId: m0.id,
-          participantId: m0.homeParticipantId,
-          playerId: `${m0.homeParticipantId}_p2`,
-          type: "ASSIST",
-          minuteOrPeriod: 19,
-        },
+        { tournamentId: id, matchId: m0.id, participantId: m0.homeParticipantId, playerId: `${m0.homeParticipantId}_p2`, type: "ASSIST", minuteOrPeriod: 19 },
         "Árbitro Central",
         "REFEREE"
       );
       deps.eventService.registerEvent(
-        {
-          tournamentId: id,
-          matchId: m0.id,
-          participantId: m0.homeParticipantId,
-          playerId: `${m0.homeParticipantId}_p1`,
-          type: "GOAL",
-          minuteOrPeriod: 64,
-        },
+        { tournamentId: id, matchId: m0.id, participantId: m0.homeParticipantId, playerId: `${m0.homeParticipantId}_p1`, type: "GOAL", minuteOrPeriod: 64 },
         "Árbitro Central",
         "REFEREE"
       );
       deps.eventService.registerEvent(
-        {
-          tournamentId: id,
-          matchId: m0.id,
-          participantId: m0.awayParticipantId,
-          playerId: `${m0.awayParticipantId}_p1`,
-          type: "GOAL",
-          minuteOrPeriod: 78,
-        },
-        "Árbitro Central",
-        "REFEREE"
-      );
-      deps.eventService.registerEvent(
-        {
-          tournamentId: id,
-          matchId: m0.id,
-          participantId: m0.awayParticipantId,
-          playerId: `${m0.awayParticipantId}_p3`,
-          type: "YELLOW_CARD",
-          minuteOrPeriod: 82,
-        },
+        { tournamentId: id, matchId: m0.id, participantId: m0.awayParticipantId, playerId: `${m0.awayParticipantId}_p1`, type: "GOAL", minuteOrPeriod: 78 },
         "Árbitro Central",
         "REFEREE"
       );
@@ -175,29 +172,15 @@ export class SeedDataInitializer {
       });
     }
 
-    if (m1 && m1.homeParticipantId && m1.awayParticipantId) {
+    if (m1?.homeParticipantId && m1.awayParticipantId) {
       deps.scoreService.startMatch(id, m1.id, "Árbitro Central", "REFEREE");
       deps.eventService.registerEvent(
-        {
-          tournamentId: id,
-          matchId: m1.id,
-          participantId: m1.homeParticipantId,
-          playerId: `${m1.homeParticipantId}_p1`,
-          type: "GOAL",
-          minuteOrPeriod: 31,
-        },
+        { tournamentId: id, matchId: m1.id, participantId: m1.homeParticipantId, playerId: `${m1.homeParticipantId}_p1`, type: "GOAL", minuteOrPeriod: 31 },
         "Árbitro Central",
         "REFEREE"
       );
       deps.eventService.registerEvent(
-        {
-          tournamentId: id,
-          matchId: m1.id,
-          participantId: m1.awayParticipantId,
-          playerId: `${m1.awayParticipantId}_p2`,
-          type: "GOAL",
-          minuteOrPeriod: 55,
-        },
+        { tournamentId: id, matchId: m1.id, participantId: m1.awayParticipantId, playerId: `${m1.awayParticipantId}_p2`, type: "GOAL", minuteOrPeriod: 55 },
         "Árbitro Central",
         "REFEREE"
       );
@@ -211,27 +194,9 @@ export class SeedDataInitializer {
       });
     }
 
-    if (m2 && m2.homeParticipantId && m2.awayParticipantId) {
+    if (m2?.homeParticipantId && m2.awayParticipantId) {
       deps.scoreService.startMatch(id, m2.id, "Árbitro Central", "REFEREE");
-      deps.eventService.registerEvent(
-        {
-          tournamentId: id,
-          matchId: m2.id,
-          participantId: m2.homeParticipantId,
-          playerId: `${m2.homeParticipantId}_p1`,
-          type: "GOAL",
-          minuteOrPeriod: 12,
-        },
-        "Árbitro Central",
-        "REFEREE"
-      );
-      deps.scoreService.updateProvisionalScore(
-        id,
-        m2.id,
-        { home: 1, away: 0 },
-        "Árbitro Central",
-        "REFEREE"
-      );
+      deps.scoreService.updateProvisionalScore(id, m2.id, { home: 1, away: 0 }, "Árbitro Central", "REFEREE");
     }
   }
 
@@ -242,7 +207,7 @@ export class SeedDataInitializer {
     deps.tournamentService.createTournament(
       {
         id,
-        name: "VCT Masters Kickoff — Valorant",
+        name: "VCT Masters Kickoff LATAM",
         organizer: "Liga Universitaria Esports",
         isPublished: true,
         category: "ESPORTS",
@@ -257,6 +222,9 @@ export class SeedDataInitializer {
         disciplineConfig: {
           mapPool: ["Abyss", "Bind", "Haven", "Lotus", "Sunset"],
           overtimeRule: "MR12 + Overtime Win-by-2",
+          dateRange: "14–18 Dic 2026",
+          location: "Servidor LATAM Norte",
+          prizePool: "$15,000 USD",
         },
         openRegistrationImmediately: true,
       },
@@ -264,55 +232,18 @@ export class SeedDataInitializer {
       "ORGANIZER"
     );
 
-    const rosters: Array<{
-      id: string;
-      name: string;
-      shortName: string;
-      primaryColor: string;
-      secondaryColor: string;
-      crestStyle: CrestStyle;
-      players: string[];
-    }> = [
-      { id: "val_lev", name: "Leviatán", shortName: "LEV", primaryColor: "#0EA5E9", secondaryColor: "#0F172A", crestStyle: "wing", players: ["aspas", "kiNgg", "Mazino", "tex", "C0M"] },
-      { id: "val_kru", name: "KRÜ Esports", shortName: "KRU", primaryColor: "#EC4899", secondaryColor: "#1E1B4B", crestStyle: "hexagon", players: ["keznit", "Melser", "Shyy", "heat", "mta"] },
-      { id: "val_sen", name: "Sentinels", shortName: "SEN", primaryColor: "#EF4444", secondaryColor: "#18181B", crestStyle: "shield", players: ["TenZ", "zekken", "johnqt", "Sacy", "Zellsis"] },
-      { id: "val_loud", name: "LOUD", shortName: "LOUD", primaryColor: "#22C55E", secondaryColor: "#052E16", crestStyle: "hexagon", players: ["Less", "Saadhak", "cauanzin", "tuyz", "pANcada"] },
-      { id: "val_fnc", name: "Fnatic", shortName: "FNC", primaryColor: "#F97316", secondaryColor: "#18181B", crestStyle: "crest", players: ["Derke", "Boaster", "Alfajer", "Chronicle", "Leo"] },
-      { id: "val_prx", name: "Paper Rex", shortName: "PRX", primaryColor: "#F43F5E", secondaryColor: "#312E81", crestStyle: "wing", players: ["f0rsakeN", "something", "Jinggg", "d4v41", "mindfreak"] },
-      { id: "val_drx", name: "DRX", shortName: "DRX", primaryColor: "#3B82F6", secondaryColor: "#0F172A", crestStyle: "shield", players: ["MaKo", "BuZz", "Foxy9", "BeYN", "Flashback"] },
-      { id: "val_th", name: "Team Heretics", shortName: "TH", primaryColor: "#A855F7", secondaryColor: "#171717", crestStyle: "crest", players: ["MiniBoo", "Boo", "benjyfishy", "RieNs", "Wo0t"] },
+    const rosters: ClubSeed[] = [
+      { id: "val_kry", name: "Kryon Esports", tag: "KRY", primaryColor: "#06B6D4", secondaryColor: "#090D16", crestStyle: "hexagon", crestIcon: "bolt", players: ["KRY_Vex", "KRY_Ray", "KRY_Zed", "KRY_Nox", "KRY_Kai"] },
+      { id: "val_vlk", name: "Valkyrie Gaming", tag: "VLK", primaryColor: "#EC4899", secondaryColor: "#1E1B4B", crestStyle: "wing", crestIcon: "phoenix", players: ["VLK_Freya", "VLK_Sova", "VLK_Astra", "VLK_Nyx", "VLK_Echo"] },
+      { id: "val_nova", name: "Nova Strike", tag: "NOVA", primaryColor: "#FF6B2C", secondaryColor: "#18181B", crestStyle: "hexagon", crestIcon: "star", players: ["NOVA_Blaze", "NOVA_Spark", "NOVA_Zen", "NOVA_Volt", "NOVA_Flux"] },
+      { id: "val_aeth", name: "Aetheris", tag: "AETH", primaryColor: "#8B5CF6", secondaryColor: "#111827", crestStyle: "wing", crestIcon: "dragon", players: ["AETH_Chrono", "AETH_Mist", "AETH_Orion", "AETH_Rift", "AETH_Sol"] },
+      { id: "val_obs", name: "Obsidian Five", tag: "OBS", primaryColor: "#F43F5E", secondaryColor: "#090D16", crestStyle: "hexagon", crestIcon: "skull", players: ["OBS_Blade", "OBS_Kage", "OBS_Jett", "OBS_Omen", "OBS_Raze"] },
+      { id: "val_apex", name: "Apex LATAM", tag: "APEX", primaryColor: "#F97316", secondaryColor: "#1C1917", crestStyle: "wing", crestIcon: "wolf", players: ["APEX_Toro", "APEX_Condor", "APEX_Jaguar", "APEX_Puma", "APEX_Lobo"] },
+      { id: "val_lev", name: "Leviatán", tag: "LEV", primaryColor: "#0EA5E9", secondaryColor: "#0F172A", crestStyle: "wing", crestIcon: "trident", players: ["aspas", "kiNgg", "Mazino", "tex", "C0M"] },
+      { id: "val_kru", name: "KRÜ Esports", tag: "KRU", primaryColor: "#EC4899", secondaryColor: "#1E1B4B", crestStyle: "hexagon", crestIcon: "tiger", players: ["keznit", "Melser", "Shyy", "heat", "mta"] },
     ];
 
-    rosters.forEach((team, idx) => {
-      const players = team.players.map(
-        (ign, pIdx) =>
-          new Player({
-            id: `${team.id}_p${pIdx + 1}`,
-            name: ign,
-            ign,
-            participantId: team.id,
-            number: pIdx + 1,
-            position: pIdx === 0 ? "Duelist" : pIdx === 1 ? "IGL" : "Flex",
-          })
-      );
-      deps.participantService.registerParticipant(
-        id,
-        new Participant({
-          id: team.id,
-          name: team.name,
-          shortName: team.shortName,
-          tag: team.shortName,
-          primaryColor: team.primaryColor,
-          secondaryColor: team.secondaryColor,
-          crestStyle: team.crestStyle,
-          seed: idx + 1,
-          players,
-        }),
-        actor,
-        "ORGANIZER"
-      );
-    });
-
+    rosters.forEach((c, idx) => registerClub(deps, id, c, idx + 1, true, actor));
     deps.participantService.closeRegistration(id, actor, "ORGANIZER");
     deps.participantService.generateFixture(id, actor, "ORGANIZER");
     deps.participantService.startTournament(id, actor, "ORGANIZER");
@@ -327,9 +258,9 @@ export class SeedDataInitializer {
         home: 2,
         away: 1,
         periods: [
-          { number: 1, label: "Ascent", home: 13, away: 9 },
+          { number: 1, label: "Haven", home: 13, away: 9 },
           { number: 2, label: "Bind", home: 10, away: 13 },
-          { number: 3, label: "Haven", home: 13, away: 7 },
+          { number: 3, label: "Sunset", home: 13, away: 7 },
         ],
         homeStats: { kills: 62, deaths: 41, assists: 18 },
         awayStats: { kills: 45, deaths: 54, assists: 12 },
@@ -339,7 +270,7 @@ export class SeedDataInitializer {
         away: 0,
         periods: [
           { number: 1, label: "Lotus", home: 13, away: 8 },
-          { number: 2, label: "Sunset", home: 13, away: 10 },
+          { number: 2, label: "Abyss", home: 13, away: 10 },
         ],
         homeStats: { kills: 48, deaths: 30, assists: 15 },
         awayStats: { kills: 32, deaths: 44, assists: 9 },
@@ -349,8 +280,8 @@ export class SeedDataInitializer {
         away: 2,
         periods: [
           { number: 1, label: "Split", home: 13, away: 11 },
-          { number: 2, label: "Icebox", home: 7, away: 13 },
-          { number: 3, label: "Breeze", home: 9, away: 13 },
+          { number: 2, label: "Bind", home: 7, away: 13 },
+          { number: 3, label: "Haven", home: 9, away: 13 },
         ],
         homeStats: { kills: 47, deaths: 51, assists: 14 },
         awayStats: { kills: 58, deaths: 43, assists: 20 },
@@ -360,89 +291,22 @@ export class SeedDataInitializer {
     ubR1.slice(0, 3).forEach((m, idx) => {
       const cfg = sampleSeries[idx]!;
       if (!m.homeParticipantId || !m.awayParticipantId) return;
-
       deps.scoreService.startMatch(id, m.id, "Admin VCT", "REFEREE");
-
       deps.eventService.registerEvent(
-        {
-          tournamentId: id,
-          matchId: m.id,
-          participantId: m.homeParticipantId,
-          playerId: `${m.homeParticipantId}_p1`,
-          type: "KILL",
-          minuteOrPeriod: 1,
-          value: cfg.homeStats.kills,
-        },
+        { tournamentId: id, matchId: m.id, participantId: m.homeParticipantId, playerId: `${m.homeParticipantId}_p1`, type: "KILL", minuteOrPeriod: 1, value: cfg.homeStats.kills },
         "Admin VCT",
         "REFEREE"
       );
       deps.eventService.registerEvent(
-        {
-          tournamentId: id,
-          matchId: m.id,
-          participantId: m.homeParticipantId,
-          playerId: `${m.homeParticipantId}_p1`,
-          type: "DEATH",
-          minuteOrPeriod: 1,
-          value: cfg.homeStats.deaths,
-        },
+        { tournamentId: id, matchId: m.id, participantId: m.homeParticipantId, playerId: `${m.homeParticipantId}_p1`, type: "DEATH", minuteOrPeriod: 1, value: cfg.homeStats.deaths },
         "Admin VCT",
         "REFEREE"
       );
       deps.eventService.registerEvent(
-        {
-          tournamentId: id,
-          matchId: m.id,
-          participantId: m.homeParticipantId,
-          playerId: `${m.homeParticipantId}_p1`,
-          type: "ASSIST",
-          minuteOrPeriod: 1,
-          value: cfg.homeStats.assists,
-        },
+        { tournamentId: id, matchId: m.id, participantId: m.homeParticipantId, playerId: `${m.homeParticipantId}_p1`, type: "ASSIST", minuteOrPeriod: 1, value: cfg.homeStats.assists },
         "Admin VCT",
         "REFEREE"
       );
-
-      deps.eventService.registerEvent(
-        {
-          tournamentId: id,
-          matchId: m.id,
-          participantId: m.awayParticipantId,
-          playerId: `${m.awayParticipantId}_p1`,
-          type: "KILL",
-          minuteOrPeriod: 1,
-          value: cfg.awayStats.kills,
-        },
-        "Admin VCT",
-        "REFEREE"
-      );
-      deps.eventService.registerEvent(
-        {
-          tournamentId: id,
-          matchId: m.id,
-          participantId: m.awayParticipantId,
-          playerId: `${m.awayParticipantId}_p1`,
-          type: "DEATH",
-          minuteOrPeriod: 1,
-          value: cfg.awayStats.deaths,
-        },
-        "Admin VCT",
-        "REFEREE"
-      );
-      deps.eventService.registerEvent(
-        {
-          tournamentId: id,
-          matchId: m.id,
-          participantId: m.awayParticipantId,
-          playerId: `${m.awayParticipantId}_p1`,
-          type: "ASSIST",
-          minuteOrPeriod: 1,
-          value: cfg.awayStats.assists,
-        },
-        "Admin VCT",
-        "REFEREE"
-      );
-
       deps.scoreService.finishMatch(id, m.id, "Admin VCT", "REFEREE", {
         home: cfg.home,
         away: cfg.away,
@@ -450,9 +314,8 @@ export class SeedDataInitializer {
       });
     });
 
-    // Dejar el cuarto cruce de Upper Quarterfinals En Vivo (1-1 en mapas)
     const liveMatch = ubR1[3];
-    if (liveMatch && liveMatch.homeParticipantId && liveMatch.awayParticipantId) {
+    if (liveMatch?.homeParticipantId && liveMatch.awayParticipantId) {
       deps.scoreService.startMatch(id, liveMatch.id, "Admin VCT", "REFEREE");
       deps.scoreService.updateProvisionalScore(
         id,
@@ -461,7 +324,7 @@ export class SeedDataInitializer {
           home: 1,
           away: 1,
           periods: [
-            { number: 1, label: "Ascent", home: 13, away: 11 },
+            { number: 1, label: "Abyss", home: 13, away: 11 },
             { number: 2, label: "Lotus", home: 9, away: 13 },
           ],
         },
@@ -469,5 +332,185 @@ export class SeedDataInitializer {
         "REFEREE"
       );
     }
+  }
+
+  private static seedLigaNocturnaEaFc(deps: SeedDependencies): void {
+    const id = "trn_liga_nocturna_eafc26";
+    const actor = "Liga Digital Colombia";
+
+    deps.tournamentService.createTournament(
+      {
+        id,
+        name: "Liga Nocturna EA FC 26",
+        organizer: "ArenaPro Colombia",
+        isPublished: true,
+        category: "ESPORTS",
+        disciplineId: "EA_FC",
+        format: "GROUPS_PLAYOFFS",
+        seriesFormat: "SINGLE_MATCH",
+        maxParticipants: 8,
+        minParticipants: 4,
+        groupsCount: 2,
+        scoringStrategyKey: "FOOTBALL_3_1_0",
+        tieBreakOrder: ["GOAL_DIFFERENCE", "HEAD_TO_HEAD", "GOALS_FOR"],
+        statisticsStrategyKey: "FOOTBALL_STATS",
+        disciplineConfig: {
+          periodDurationMinutes: 6,
+          periodsCount: 2,
+          dateRange: "01–15 Dic 2026",
+          location: "Servidor Bogotá / Miami",
+          prizePool: "$3.000.000 COP",
+        },
+        openRegistrationImmediately: true,
+      },
+      actor,
+      "ORGANIZER"
+    );
+
+    const clubs: ClubSeed[] = [
+      { id: "fc_bog", name: "Bogotá United", tag: "BOG", primaryColor: "#EF4444", secondaryColor: "#18181B", crestStyle: "crest", crestIcon: "classic", players: ["BOG_Santi", "BOG_Nico"] },
+      { id: "fc_rcap", name: "Real Capital", tag: "RCAP", primaryColor: "#F59E0B", secondaryColor: "#1E293B", crestStyle: "crest", crestIcon: "crown", players: ["RCAP_Alejo", "RCAP_Dani"] },
+      { id: "fc_sen", name: "Sentinels", tag: "SEN", primaryColor: "#EF4444", secondaryColor: "#090D16", crestStyle: "shield", crestIcon: "tiger", players: ["SEN_Pro", "SEN_Kev"] },
+      { id: "fc_loud", name: "LOUD", tag: "LOUD", primaryColor: "#22C55E", secondaryColor: "#052E16", crestStyle: "hexagon", crestIcon: "bolt", players: ["LOUD_Gui", "LOUD_Mat"] },
+      { id: "fc_sab", name: "Atlético Sabana FC", tag: "SAB", primaryColor: "#10B981", secondaryColor: "#064E3B", crestStyle: "shield", crestIcon: "lion", players: ["SAB_Juan", "SAB_Leo"] },
+      { id: "fc_and", name: "Andes Sporting", tag: "AND", primaryColor: "#3B82F6", secondaryColor: "#0B1120", crestStyle: "shield", crestIcon: "phoenix", players: ["AND_Tobi", "AND_Pab"] },
+      { id: "fc_kry", name: "Kryon Esports", tag: "KRY", primaryColor: "#06B6D4", secondaryColor: "#090D16", crestStyle: "hexagon", crestIcon: "bolt", players: ["KRY_Lukas", "KRY_Sam"] },
+      { id: "fc_apex", name: "Apex LATAM", tag: "APEX", primaryColor: "#F97316", secondaryColor: "#1C1917", crestStyle: "wing", crestIcon: "wolf", players: ["APEX_Cris", "APEX_Javi"] },
+    ];
+
+    clubs.forEach((c, idx) => registerClub(deps, id, c, idx + 1, true, actor));
+    deps.participantService.closeRegistration(id, actor, "ORGANIZER");
+    deps.participantService.generateFixture(id, actor, "ORGANIZER");
+    deps.participantService.startTournament(id, actor, "ORGANIZER");
+  }
+
+  private static seedTorneoRelampagoSabana(deps: SeedDependencies): void {
+    const id = "trn_relampago_sabana";
+    const actor = "Coordinación Sabana";
+
+    deps.tournamentService.createTournament(
+      {
+        id,
+        name: "Torneo Relámpago Sabana",
+        organizer: "Red Deportiva Sabana",
+        isPublished: true,
+        category: "TRADITIONAL_SPORT",
+        disciplineId: "BASKETBALL",
+        format: "SINGLE_ELIMINATION",
+        seriesFormat: "SINGLE_MATCH",
+        maxParticipants: 4,
+        minParticipants: 2,
+        scoringStrategyKey: "BASKETBALL_2_1",
+        tieBreakOrder: ["HEAD_TO_HEAD", "GOAL_DIFFERENCE", "GOALS_FOR"],
+        statisticsStrategyKey: "BASKETBALL_STATS",
+        disciplineConfig: {
+          periodDurationMinutes: 10,
+          periodsCount: 4,
+          dateRange: "20–21 Dic 2026",
+          location: "Chía / Sabana, CO",
+          prizePool: "Trofeo + Kit HyperCore",
+        },
+        openRegistrationImmediately: true,
+      },
+      actor,
+      "ORGANIZER"
+    );
+
+    const clubs: ClubSeed[] = [
+      { id: "bas_sab", name: "Atlético Sabana FC", tag: "SAB", primaryColor: "#10B981", secondaryColor: "#064E3B", crestStyle: "shield", crestIcon: "lion", players: ["Martín Ríos", "Damián Soto"] },
+      { id: "bas_and", name: "Andes Sporting", tag: "AND", primaryColor: "#3B82F6", secondaryColor: "#0B1120", crestStyle: "shield", crestIcon: "phoenix", players: ["Sergio Gil", "Óscar Díaz"] },
+      { id: "bas_est", name: "Estrella del Norte", tag: "EST", primaryColor: "#A855F7", secondaryColor: "#1E1B4B", crestStyle: "crest", crestIcon: "star", players: ["Hugo Cruz", "Bruno Paz"] },
+      { id: "bas_mon", name: "Deportivo Monserrate", tag: "MON", primaryColor: "#06B6D4", secondaryColor: "#0F172A", crestStyle: "shield", crestIcon: "eagle", players: ["Iván Mora", "Raúl León"] },
+    ];
+
+    clubs.forEach((c, idx) => registerClub(deps, id, c, idx + 1, false, actor));
+  }
+
+  private static seedChallengerSeriesValorant(deps: SeedDependencies): void {
+    const id = "trn_challenger_valorant";
+    const actor = "Circuitos LATAM";
+
+    deps.tournamentService.createTournament(
+      {
+        id,
+        name: "Challenger Series Valorant",
+        organizer: "HyperCore Circuit",
+        isPublished: true,
+        category: "ESPORTS",
+        disciplineId: "VALORANT",
+        format: "SWISS_STAGE",
+        seriesFormat: "BO1",
+        maxParticipants: 8,
+        minParticipants: 4,
+        scoringStrategyKey: "ESPORTS_SERIES_3_0",
+        tieBreakOrder: ["HEAD_TO_HEAD", "MAP_DIFFERENTIAL", "ROUND_DIFFERENTIAL"],
+        statisticsStrategyKey: "ESPORTS_STATS",
+        disciplineConfig: {
+          mapPool: ["Abyss", "Bind", "Haven", "Lotus", "Sunset"],
+          overtimeRule: "MR12 + Overtime Win-by-2",
+          dateRange: "04–12 Dic 2026",
+          location: "Servidor Bogotá",
+          prizePool: "$5,000 USD",
+        },
+        openRegistrationImmediately: true,
+      },
+      actor,
+      "ORGANIZER"
+    );
+
+    const orgs: ClubSeed[] = [
+      { id: "ch_nova", name: "Nova Strike", tag: "NOVA", primaryColor: "#FF6B2C", secondaryColor: "#18181B", crestStyle: "hexagon", crestIcon: "star", players: ["Blaze", "Spark", "Zen"] },
+      { id: "ch_aeth", name: "Aetheris", tag: "AETH", primaryColor: "#8B5CF6", secondaryColor: "#111827", crestStyle: "wing", crestIcon: "dragon", players: ["Chrono", "Mist", "Orion"] },
+      { id: "ch_obs", name: "Obsidian Five", tag: "OBS", primaryColor: "#F43F5E", secondaryColor: "#090D16", crestStyle: "hexagon", crestIcon: "skull", players: ["Blade", "Kage", "Jett"] },
+      { id: "ch_vlk", name: "Valkyrie Gaming", tag: "VLK", primaryColor: "#EC4899", secondaryColor: "#1E1B4B", crestStyle: "wing", crestIcon: "phoenix", players: ["Freya", "Sova", "Astra"] },
+      { id: "ch_kry", name: "Kryon Esports", tag: "KRY", primaryColor: "#06B6D4", secondaryColor: "#090D16", crestStyle: "hexagon", crestIcon: "bolt", players: ["Vex", "Ray", "Zed"] },
+      { id: "ch_apex", name: "Apex LATAM", tag: "APEX", primaryColor: "#F97316", secondaryColor: "#1C1917", crestStyle: "wing", crestIcon: "wolf", players: ["Toro", "Condor", "Jaguar"] },
+    ];
+
+    orgs.forEach((c, idx) => registerClub(deps, id, c, idx + 1, true, actor));
+    deps.participantService.closeRegistration(id, actor, "ORGANIZER");
+    deps.participantService.generateFixture(id, actor, "ORGANIZER");
+    deps.participantService.startTournament(id, actor, "ORGANIZER");
+  }
+
+  private static seedCopaInterfacultades(deps: SeedDependencies): void {
+    const id = "trn_copa_interfacultades";
+    const actor = "Decanatura Deportes";
+
+    deps.tournamentService.createTournament(
+      {
+        id,
+        name: "Copa Interfacultades",
+        organizer: "Institución Universitaria de Colombia",
+        isPublished: true,
+        category: "TRADITIONAL_SPORT",
+        disciplineId: "VOLLEYBALL_SETS",
+        format: "ROUND_ROBIN",
+        seriesFormat: "BO5",
+        maxParticipants: 6,
+        minParticipants: 4,
+        scoringStrategyKey: "SETS_3_2_1_0",
+        tieBreakOrder: ["MAP_DIFFERENTIAL", "HEAD_TO_HEAD", "GOAL_DIFFERENCE"],
+        statisticsStrategyKey: "SETS_STATS",
+        disciplineConfig: {
+          pointsPerSet: 25,
+          dateRange: "08–19 Dic 2026",
+          location: "Coliseo IUC, Bogotá",
+          prizePool: "Copa Institucional 2026",
+        },
+        openRegistrationImmediately: true,
+      },
+      actor,
+      "ORGANIZER"
+    );
+
+    const teams: ClubSeed[] = [
+      { id: "vol_ing", name: "Ingeniería FC", tag: "ING", primaryColor: "#10B981", secondaryColor: "#052E16", crestStyle: "shield", crestIcon: "trident", players: ["Valeria Franco", "Carlos Ruiz"] },
+      { id: "vol_arq", name: "Arquitectura SC", tag: "ARQ", primaryColor: "#38BDF8", secondaryColor: "#0C4A6E", crestStyle: "crest", crestIcon: "crown", players: ["Laura Navarro", "Luis Mora"] },
+      { id: "vol_sab", name: "Atlético Sabana FC", tag: "SAB", primaryColor: "#10B981", secondaryColor: "#064E3B", crestStyle: "shield", crestIcon: "lion", players: ["Sara Morales", "Mateo Díaz"] },
+      { id: "vol_rcap", name: "Real Capital", tag: "RCAP", primaryColor: "#F59E0B", secondaryColor: "#1E293B", crestStyle: "crest", crestIcon: "crown", players: ["Diana Correa", "Andrés Pérez"] },
+    ];
+
+    teams.forEach((c, idx) => registerClub(deps, id, c, idx + 1, false, actor));
   }
 }

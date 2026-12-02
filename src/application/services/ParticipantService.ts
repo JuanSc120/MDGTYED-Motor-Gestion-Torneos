@@ -1,4 +1,4 @@
-import { CrestStyle, Participant } from "@/domain/entities/Participant";
+import { CrestIcon, CrestStyle, Participant } from "@/domain/entities/Participant";
 import { Player } from "@/domain/entities/Player";
 import { Tournament } from "@/domain/entities/Tournament";
 import { DISCIPLINE_CATALOG, TournamentFormat, UserRole } from "@/domain/entities/types";
@@ -22,45 +22,46 @@ interface DemoRosterPreset {
   primaryColor: string;
   secondaryColor: string;
   crestStyle: CrestStyle;
+  crestIcon: CrestIcon;
   players: string[];
 }
 
 const ESPORTS_DEMO_TEAMS: readonly DemoRosterPreset[] = [
-  { name: "Leviatán", shortName: "LEV", primaryColor: "#0EA5E9", secondaryColor: "#0F172A", crestStyle: "wing", players: ["kiNgg", "aspas", "Mazino", "tex", "C0M"] },
-  { name: "KRÜ Esports", shortName: "KRU", primaryColor: "#EC4899", secondaryColor: "#1E1B4B", crestStyle: "hexagon", players: ["keznit", "Melser", "Shyy", "heat", "mta"] },
-  { name: "Sentinels", shortName: "SEN", primaryColor: "#EF4444", secondaryColor: "#18181B", crestStyle: "shield", players: ["TenZ", "zekken", "johnqt", "Sacy", "Zellsis"] },
-  { name: "LOUD", shortName: "LOUD", primaryColor: "#22C55E", secondaryColor: "#052E16", crestStyle: "hexagon", players: ["Less", "Saadhak", "cauanzin", "tuyz", "pANcada"] },
-  { name: "Fnatic", shortName: "FNC", primaryColor: "#F97316", secondaryColor: "#18181B", crestStyle: "crest", players: ["Boaster", "Derke", "Alfajer", "Chronicle", "Leo"] },
-  { name: "Paper Rex", shortName: "PRX", primaryColor: "#F43F5E", secondaryColor: "#312E81", crestStyle: "wing", players: ["f0rsakeN", "something", "Jinggg", "d4v41", "mindfreak"] },
-  { name: "DRX", shortName: "DRX", primaryColor: "#3B82F6", secondaryColor: "#0F172A", crestStyle: "shield", players: ["MaKo", "BuZz", "Foxy9", "BeYN", "Flashback"] },
-  { name: "Team Heretics", shortName: "TH", primaryColor: "#A855F7", secondaryColor: "#171717", crestStyle: "crest", players: ["Boo", "MiniBoo", "benjyfishy", "RieNs", "Wo0t"] },
-  { name: "G2 Esports", shortName: "G2", primaryColor: "#E11D48", secondaryColor: "#0F172A", crestStyle: "hexagon", players: ["valyn", "trent", "JonahP", "leaf", "icy"] },
-  { name: "NRG Esports", shortName: "NRG", primaryColor: "#06B6D4", secondaryColor: "#090D16", crestStyle: "shield", players: ["FNS", "s0m", "Ethan", "crashies", "Victor"] },
-  { name: "Gen.G", shortName: "GEN", primaryColor: "#EAB308", secondaryColor: "#111827", crestStyle: "crest", players: ["Munchkin", "t3xture", "Meteor", "Lakia", "Karon"] },
-  { name: "EDward Gaming", shortName: "EDG", primaryColor: "#DC2626", secondaryColor: "#0F172A", crestStyle: "wing", players: ["ZmjjKK", "CHICHOO", "nobody", "Smoggy", "S1Mon"] },
-  { name: "Cloud9", shortName: "C9", primaryColor: "#38BDF8", secondaryColor: "#0C4A6E", crestStyle: "hexagon", players: ["OXY", "Xeppaa", "runi", "moose", "vanity"] },
-  { name: "100 Thieves", shortName: "100T", primaryColor: "#EF4444", secondaryColor: "#09090B", crestStyle: "shield", players: ["Asuna", "Cryocells", "bang", "eeiu", "Boostio"] },
-  { name: "NAVI", shortName: "NAVI", primaryColor: "#FACC15", secondaryColor: "#1E293B", crestStyle: "wing", players: ["ANGE1", "Shao", "Zyppan", "ardiis", "SUYGETSU"] },
-  { name: "Team Liquid", shortName: "TL", primaryColor: "#2563EB", secondaryColor: "#0B1120", crestStyle: "crest", players: ["Jamppi", "nAts", "Enzo", "Keiko", "Mistic"] },
+  { name: "Leviatán", shortName: "LEV", primaryColor: "#0EA5E9", secondaryColor: "#0F172A", crestStyle: "wing", crestIcon: "dragon", players: ["kiNgg", "aspas", "Mazino", "tex", "C0M"] },
+  { name: "KRÜ Esports", shortName: "KRU", primaryColor: "#EC4899", secondaryColor: "#1E1B4B", crestStyle: "hexagon", crestIcon: "bolt", players: ["keznit", "Melser", "Shyy", "heat", "mta"] },
+  { name: "Sentinels", shortName: "SEN", primaryColor: "#EF4444", secondaryColor: "#18181B", crestStyle: "shield", crestIcon: "tiger", players: ["TenZ", "zekken", "johnqt", "Sacy", "Zellsis"] },
+  { name: "LOUD", shortName: "LOUD", primaryColor: "#22C55E", secondaryColor: "#052E16", crestStyle: "hexagon", crestIcon: "bolt", players: ["Less", "Saadhak", "cauanzin", "tuyz", "pANcada"] },
+  { name: "Fnatic", shortName: "FNC", primaryColor: "#F97316", secondaryColor: "#18181B", crestStyle: "crest", crestIcon: "phoenix", players: ["Boaster", "Derke", "Alfajer", "Chronicle", "Leo"] },
+  { name: "Paper Rex", shortName: "PRX", primaryColor: "#F43F5E", secondaryColor: "#312E81", crestStyle: "wing", crestIcon: "dragon", players: ["f0rsakeN", "something", "Jinggg", "d4v41", "mindfreak"] },
+  { name: "DRX", shortName: "DRX", primaryColor: "#3B82F6", secondaryColor: "#0F172A", crestStyle: "shield", crestIcon: "eagle", players: ["MaKo", "BuZz", "Foxy9", "BeYN", "Flashback"] },
+  { name: "Team Heretics", shortName: "TH", primaryColor: "#A855F7", secondaryColor: "#171717", crestStyle: "crest", crestIcon: "skull", players: ["Boo", "MiniBoo", "benjyfishy", "RieNs", "Wo0t"] },
+  { name: "G2 Esports", shortName: "G2", primaryColor: "#E11D48", secondaryColor: "#0F172A", crestStyle: "hexagon", crestIcon: "wolf", players: ["valyn", "trent", "JonahP", "leaf", "icy"] },
+  { name: "NRG Esports", shortName: "NRG", primaryColor: "#06B6D4", secondaryColor: "#090D16", crestStyle: "shield", crestIcon: "star", players: ["FNS", "s0m", "Ethan", "crashies", "Victor"] },
+  { name: "Gen.G", shortName: "GEN", primaryColor: "#EAB308", secondaryColor: "#111827", crestStyle: "crest", crestIcon: "tiger", players: ["Munchkin", "t3xture", "Meteor", "Lakia", "Karon"] },
+  { name: "EDward Gaming", shortName: "EDG", primaryColor: "#DC2626", secondaryColor: "#0F172A", crestStyle: "wing", crestIcon: "lion", players: ["ZmjjKK", "CHICHOO", "nobody", "Smoggy", "S1Mon"] },
+  { name: "Cloud9", shortName: "C9", primaryColor: "#38BDF8", secondaryColor: "#0C4A6E", crestStyle: "hexagon", crestIcon: "trident", players: ["OXY", "Xeppaa", "runi", "moose", "vanity"] },
+  { name: "100 Thieves", shortName: "100T", primaryColor: "#EF4444", secondaryColor: "#09090B", crestStyle: "shield", crestIcon: "classic", players: ["Asuna", "Cryocells", "bang", "eeiu", "Boostio"] },
+  { name: "NAVI", shortName: "NAVI", primaryColor: "#FACC15", secondaryColor: "#1E293B", crestStyle: "wing", crestIcon: "crown", players: ["ANGE1", "Shao", "Zyppan", "ardiis", "SUYGETSU"] },
+  { name: "Team Liquid", shortName: "TL", primaryColor: "#2563EB", secondaryColor: "#0B1120", crestStyle: "crest", crestIcon: "trident", players: ["Jamppi", "nAts", "Enzo", "Keiko", "Mistic"] },
 ];
 
 const SPORTS_DEMO_TEAMS: readonly DemoRosterPreset[] = [
-  { name: "Ingeniería FC", shortName: "ING", primaryColor: "#10B981", secondaryColor: "#064E3B", crestStyle: "shield", players: ["Carlos Ruiz", "Mateo Díaz", "Juan Torres"] },
-  { name: "Arquitectura SC", shortName: "ARQ", primaryColor: "#38BDF8", secondaryColor: "#0C4A6E", crestStyle: "crest", players: ["Luis Mora", "Sofía Gómez", "Daniel Cruz"] },
-  { name: "Derecho United", shortName: "DER", primaryColor: "#F59E0B", secondaryColor: "#451A03", crestStyle: "shield", players: ["Andrés Pérez", "Julián Vega", "Tomás Gil"] },
-  { name: "Administración Athletic", shortName: "ADM", primaryColor: "#EF4444", secondaryColor: "#450A0A", crestStyle: "crest", players: ["Camila Rojas", "David León", "Nicolás Paz"] },
-  { name: "Medicina Atlético", shortName: "MED", primaryColor: "#14B8A6", secondaryColor: "#134E4A", crestStyle: "hexagon", players: ["Valentina Soto", "Sebastián Cano", "Gabriel Ortiz"] },
-  { name: "Psicología Club", shortName: "PSI", primaryColor: "#A855F7", secondaryColor: "#3B0764", crestStyle: "wing", players: ["Mariana Silva", "Felipe Reyes", "Diego Castro"] },
-  { name: "Contaduría Real", shortName: "CON", primaryColor: "#3B82F6", secondaryColor: "#172554", crestStyle: "crest", players: ["Paula Méndez", "Esteban Lara", "Simón Vargas"] },
-  { name: "Sistemas Deportivo", shortName: "SIS", primaryColor: "#06B6D4", secondaryColor: "#083344", crestStyle: "hexagon", players: ["Laura Navarro", "Alejandro Peña", "Iván Ríos"] },
-  { name: "Economía Sporting", shortName: "ECO", primaryColor: "#84CC16", secondaryColor: "#1A2E05", crestStyle: "shield", players: ["Lucía Pardo", "Samuel Nieto", "Oscar Mejía"] },
-  { name: "Comunicación CF", shortName: "COM", primaryColor: "#EC4899", secondaryColor: "#500724", crestStyle: "wing", players: ["Sara Morales", "Kevin Suárez", "Bruno Arias"] },
-  { name: "Diseño Titanes", shortName: "DIS", primaryColor: "#F97316", secondaryColor: "#431407", crestStyle: "hexagon", players: ["Elena Quintero", "Martín Hoyos", "César Acosta"] },
-  { name: "Industrial Halcones", shortName: "IND", primaryColor: "#6366F1", secondaryColor: "#1E1B4B", crestStyle: "wing", players: ["Natalia Ibáñez", "Fabián Ochoa", "Hugo Blanco"] },
-  { name: "Ciencias Unión", shortName: "CIE", primaryColor: "#22C55E", secondaryColor: "#052E16", crestStyle: "crest", players: ["Valeria Franco", "Cristian Mora", "Emilio Cárdenas"] },
-  { name: "Educación FC", shortName: "EDU", primaryColor: "#EAB308", secondaryColor: "#422006", crestStyle: "shield", players: ["Andrea Lozano", "Pablo Parra", "Raúl Cortés"] },
-  { name: "Posgrados AC", shortName: "POS", primaryColor: "#8B5CF6", secondaryColor: "#2E1065", crestStyle: "hexagon", players: ["Diana Correa", "Jorge Serrano", "Ivonne Rincón"] },
-  { name: "Egresados Star", shortName: "EGR", primaryColor: "#F43F5E", secondaryColor: "#4C0519", crestStyle: "crest", players: ["Tatiana Arias", "Héctor Bernal", "Mauricio Salazar"] },
+  { name: "Ingeniería FC", shortName: "ING", primaryColor: "#10B981", secondaryColor: "#064E3B", crestStyle: "shield", crestIcon: "trident", players: ["Carlos Ruiz", "Mateo Díaz", "Juan Torres"] },
+  { name: "Arquitectura SC", shortName: "ARQ", primaryColor: "#38BDF8", secondaryColor: "#0C4A6E", crestStyle: "crest", crestIcon: "crown", players: ["Luis Mora", "Sofía Gómez", "Daniel Cruz"] },
+  { name: "Derecho United", shortName: "DER", primaryColor: "#F59E0B", secondaryColor: "#451A03", crestStyle: "shield", crestIcon: "lion", players: ["Andrés Pérez", "Julián Vega", "Tomás Gil"] },
+  { name: "Administración Athletic", shortName: "ADM", primaryColor: "#EF4444", secondaryColor: "#450A0A", crestStyle: "crest", crestIcon: "eagle", players: ["Camila Rojas", "David León", "Nicolás Paz"] },
+  { name: "Medicina Atlético", shortName: "MED", primaryColor: "#14B8A6", secondaryColor: "#134E4A", crestStyle: "hexagon", crestIcon: "phoenix", players: ["Valentina Soto", "Sebastián Cano", "Gabriel Ortiz"] },
+  { name: "Psicología Club", shortName: "PSI", primaryColor: "#A855F7", secondaryColor: "#3B0764", crestStyle: "wing", crestIcon: "wolf", players: ["Mariana Silva", "Felipe Reyes", "Diego Castro"] },
+  { name: "Contaduría Real", shortName: "CON", primaryColor: "#3B82F6", secondaryColor: "#172554", crestStyle: "crest", crestIcon: "crown", players: ["Paula Méndez", "Esteban Lara", "Simón Vargas"] },
+  { name: "Sistemas Deportivo", shortName: "SIS", primaryColor: "#06B6D4", secondaryColor: "#083344", crestStyle: "hexagon", crestIcon: "bolt", players: ["Laura Navarro", "Alejandro Peña", "Iván Ríos"] },
+  { name: "Economía Sporting", shortName: "ECO", primaryColor: "#84CC16", secondaryColor: "#1A2E05", crestStyle: "shield", crestIcon: "classic", players: ["Lucía Pardo", "Samuel Nieto", "Oscar Mejía"] },
+  { name: "Comunicación CF", shortName: "COM", primaryColor: "#EC4899", secondaryColor: "#500724", crestStyle: "wing", crestIcon: "star", players: ["Sara Morales", "Kevin Suárez", "Bruno Arias"] },
+  { name: "Diseño Titanes", shortName: "DIS", primaryColor: "#F97316", secondaryColor: "#431407", crestStyle: "hexagon", crestIcon: "dragon", players: ["Elena Quintero", "Martín Hoyos", "César Acosta"] },
+  { name: "Industrial Halcones", shortName: "IND", primaryColor: "#6366F1", secondaryColor: "#1E1B4B", crestStyle: "wing", crestIcon: "eagle", players: ["Natalia Ibáñez", "Fabián Ochoa", "Hugo Blanco"] },
+  { name: "Ciencias Unión", shortName: "CIE", primaryColor: "#22C55E", secondaryColor: "#052E16", crestStyle: "crest", crestIcon: "tiger", players: ["Valeria Franco", "Cristian Mora", "Emilio Cárdenas"] },
+  { name: "Educación FC", shortName: "EDU", primaryColor: "#EAB308", secondaryColor: "#422006", crestStyle: "shield", crestIcon: "star", players: ["Andrea Lozano", "Pablo Parra", "Raúl Cortés"] },
+  { name: "Posgrados AC", shortName: "POS", primaryColor: "#8B5CF6", secondaryColor: "#2E1065", crestStyle: "hexagon", crestIcon: "phoenix", players: ["Diana Correa", "Jorge Serrano", "Ivonne Rincón"] },
+  { name: "Egresados Star", shortName: "EGR", primaryColor: "#F43F5E", secondaryColor: "#4C0519", crestStyle: "crest", crestIcon: "skull", players: ["Tatiana Arias", "Héctor Bernal", "Mauricio Salazar"] },
 ];
 
 export class ParticipantService {
@@ -247,6 +248,7 @@ export class ParticipantService {
         primaryColor: preset.primaryColor,
         secondaryColor: preset.secondaryColor,
         crestStyle: preset.crestStyle,
+        crestIcon: preset.crestIcon,
         seed: tournament.getParticipants().length + 1,
         players,
       });
@@ -559,6 +561,8 @@ export class ParticipantService {
       primaryColor: existingParticipant.primaryColor,
       secondaryColor: existingParticipant.secondaryColor,
       crestStyle: existingParticipant.crestStyle,
+      crestIcon: existingParticipant.crestIcon,
+      customLogoUrl: existingParticipant.customLogoUrl,
       seed: existingParticipant.seed,
       region: existingParticipant.region,
       players: updatedPlayers,
