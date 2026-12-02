@@ -4,6 +4,21 @@ Todos los cambios relevantes de **MDGTYED** se documentan en este archivo manten
 
 ---
 
+## [1.2.0] — Broadcast HUD, Logos Vectoriales SVG y Sprint 4 (`EP-04`: `MDGTYED-22` a `MDGTYED-28`)
+
+### Diseño Broadcast / HUD y Branding Vectorial (`src/components/branding/`)
+- **Skill de Diseño (`.agent/skills/mdgtyed-broadcast-ui/SKILL.md`)**: Paleta oscura Broadcast (`#090D16` / `#0F1623`, `border-white/10`), acentos dinámicos por disciplina, tipografía `tabular-nums`, cero emojis e indicadores vivos `[Builder]`, `[State]`, `[Strategy]`.
+- **`DisciplineLogo.tsx` y `TeamCrest.tsx`**: Emblemas SVG vectoriales por disciplina y escudos configurables (`shield`, `hexagon`, `wing`, `crest`) con `tag`, `primaryColor` y `secondaryColor`.
+- **Asistente y Brackets**: Selector de *Map Pool* / tiempos por disciplina, personalización visual de equipos con autocompletado de prueba (`TournamentWizard`), y líneas conectoras SVG en brackets (`BracketView`).
+
+### Sprint 4 — Cierre, RBAC, Rosters y Exportación
+- **MDGTYED-22 (RF-16)**: Corrección autorizada de resultados oficiales en partidos finalizados con justificación obligatoria, recálculo sin duplicación y registro en auditoría.
+- **MDGTYED-23 (RF-17)**: Cierre definitivo del torneo con celebración `canvas-confetti` y **Podio Oficial (1°, 2° y 3° lugar)**.
+- **MDGTYED-24 / RNF-08 (RBAC)**: Control estricto de permisos por rol (`ORGANIZER`, `REFEREE`, `SPECTATOR`), pestaña **Equipos y Rosters** (`ParticipantService.addOrUpdateRosterPlayer`) y exportación en **CSV**, **JSON** e impresión **PDF**.
+- **MDGTYED-25 a MDGTYED-28**: Ampliación de pruebas (`tests/unit/esports_multidiscipline.test.ts` — 25 pruebas en verde) y entrega final.
+
+---
+
 ## [1.1.0] — Extensión Multideporte y Esports (`Builder`, `State`, `Strategy`)
 
 ### Capa de Dominio (`src/domain/`)
