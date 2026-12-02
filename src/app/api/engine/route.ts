@@ -17,11 +17,45 @@ import {
   UserRole,
   modalityToDisciplineId,
 } from "@/domain/entities/types";
-import { DomainError } from "@/domain/errors/DomainError";
+import {
+  AuthenticationError,
+  AuthorizationError,
+  DomainError,
+  InvalidTwoFactorCodeError,
+  TwoFactorRequiredError,
+} from "@/domain/errors/DomainError";
 import { getMdgtyedContainer } from "@/infrastructure/MdgtyedContainer";
 import { InMemoryTournamentRepository } from "@/infrastructure/repositories/InMemoryTournamentRepository";
 
-function serializeView(tournamentId?: string, viewerRole: UserRole = "ORGANIZER") {
+function extractSessionToken(
+  request: NextRequest,
+  body?: Record<string, unknown>
+): string {
+  const authHeader = request.headers.get("authorization");
+  if (authHeader && authHeader.toLowerCase().startsWith("bearer ")) {
+    return authHeader.slice(7).trim();
+  }
+  const headerToken = request.headers.get("x-mdgtyed-token");
+  if (headerToken?.trim()) {
+    return headerToken.trim();
+  }
+  const cookieToken = request.cookies.get("mdgtyed_session")?.value;
+  if (cookieToken?.trim()) {
+    return cookieToken.trim();
+  }
+  if (body) {
+    if (typeof body.sessionToken === "string" && body.sessionToken.trim()) {
+      return body.sessionToken.trim();
+    }
+    if (typeof body.token === "string" && body.token.trim()) {
+      return body.token.trim();
+    }
+  }
+  const queryToken = new URL(request.url).searchParams.get("token");
+  return queryToken?.trim() ?? "";
+}
+
+function serializeView(tournamentId?: string, viewerRole: UserRole = "SPECTATOR") {
   const container = getMdgtyedContainer();
   const allTournaments = container.tournamentRepo.findAll();
   const visibleTournaments =
@@ -89,16 +123,56 @@ function serializeView(tournamentId?: string, viewerRole: UserRole = "ORGANIZER"
   };
 }
 
+function errorToStatus(error: unknown): number {
+  if (
+    error instanceof AuthenticationError ||
+    error instanceof TwoFactorRequiredError ||
+    error instanceof InvalidTwoFactorCodeError
+  ) {
+    return 401;
+  }
+  if (error instanceof AuthorizationError) {
+    return 403;
+  }
+  if (error instanceof DomainError) {
+    if (
+      error.code === "AUTHENTICATION_ERROR" ||
+      error.code === "TWO_FACTOR_REQUIRED" ||
+      error.code === "INVALID_TWO_FACTOR_CODE"
+    ) {
+      return 401;
+    }
+    if (error.code === "AUTHORIZATION_ERROR") {
+      return 403;
+    }
+  }
+  return 400;
+}
+
 export async function GET(request: NextRequest) {
+  const container = getMdgtyedContainer();
   const { searchParams } = new URL(request.url);
   const tournamentId = searchParams.get("tournamentId") ?? undefined;
-  const role = (searchParams.get("role") as UserRole | null) ?? "ORGANIZER";
+  const requestedRole = searchParams.get("role") as UserRole | null;
+  const token = extractSessionToken(request);
 
   try {
-    return NextResponse.json(serializeView(tournamentId, role));
+    let viewerRole: UserRole = "SPECTATOR";
+
+    if (token) {
+      const verified = container.authService.validateSession(token);
+      viewerRole = verified.session.role;
+    } else if (requestedRole === "ORGANIZER" || requestedRole === "REFEREE") {
+      throw new AuthenticationError(
+        "Se requiere una sesión autenticada válida para consultar con rol elevado."
+      );
+    }
+
+    return NextResponse.json(serializeView(tournamentId, viewerRole));
   } catch (error) {
+    const status = errorToStatus(error);
     const message = error instanceof Error ? error.message : "Error inesperado.";
-    return NextResponse.json({ error: message }, { status: 400 });
+    return NextResponse.json({ error: message }, { status });
   }
 }
 
@@ -108,11 +182,126 @@ export async function POST(request: NextRequest) {
   try {
     const body = (await request.json()) as Record<string, unknown>;
     const action = String(body.action ?? "");
-    const role = (body.role as UserRole) ?? "ORGANIZER";
-    const actor = String(body.actor ?? "Usuario MDGTYED");
+
+    // Public authentication endpoints
+    switch (action) {
+      case "AUTH_LOGIN_STEP_ONE": {
+        const res = await container.authService.loginStepOne(
+          String(body.email ?? ""),
+          String(body.password ?? "")
+        );
+        return NextResponse.json(res);
+      }
+
+      case "AUTH_VERIFY_2FA": {
+        const res = await container.authService.verifyTwoFactor(
+          String(body.challengeId ?? ""),
+          String(body.code ?? "")
+        );
+        return NextResponse.json(res);
+      }
+
+      case "AUTH_RESEND_2FA": {
+        const res = container.authService.resendTwoFactorCode(
+          String(body.challengeId ?? "")
+        );
+        return NextResponse.json(res);
+      }
+
+      case "AUTH_REGISTER": {
+        const res = await container.authService.registerUser({
+          name: String(body.name ?? ""),
+          email: String(body.email ?? ""),
+          password: String(body.password ?? ""),
+          enableTwoFactor: Boolean(body.enableTwoFactor),
+        });
+        return NextResponse.json(res);
+      }
+
+      case "AUTH_LOGOUT": {
+        const token = extractSessionToken(request, body);
+        container.authService.logout(token || undefined);
+        return NextResponse.json({ ok: true });
+      }
+    }
+
+    // All engine and admin actions require a valid verified session
+    const token = extractSessionToken(request, body);
+    const verified = container.authService.validateSession(token);
+    const role: UserRole = verified.session.role;
+    const actor = verified.user.name;
     const tournamentId = body.tournamentId ? String(body.tournamentId) : undefined;
 
     switch (action) {
+      case "ADMIN_LIST_USERS": {
+        if (role !== "ORGANIZER" || !verified.session.twoFactorVerified) {
+          throw new AuthorizationError(
+            "Solo un Organizador con 2FA verificado puede listar usuarios."
+          );
+        }
+        return NextResponse.json({ users: container.authService.listUsers(role) });
+      }
+
+      case "ADMIN_CREATE_USER": {
+        if (role !== "ORGANIZER" || !verified.session.twoFactorVerified) {
+          throw new AuthorizationError(
+            "Solo un Organizador con 2FA verificado puede crear usuarios."
+          );
+        }
+        const created = await container.authService.createUserByAdmin(
+          {
+            name: String(body.name ?? ""),
+            email: String(body.email ?? ""),
+            password: String(body.password ?? ""),
+            role: (body.userRole as UserRole) ?? "SPECTATOR",
+            twoFactorEnabled:
+              body.twoFactorEnabled === undefined
+                ? undefined
+                : Boolean(body.twoFactorEnabled),
+          },
+          actor,
+          role
+        );
+        return NextResponse.json(created);
+      }
+
+      case "ADMIN_UPDATE_USER": {
+        if (role !== "ORGANIZER" || !verified.session.twoFactorVerified) {
+          throw new AuthorizationError(
+            "Solo un Organizador con 2FA verificado puede modificar usuarios."
+          );
+        }
+        const updated = container.authService.updateUserRoleAnd2FA(
+          String(body.targetUserId ?? ""),
+          {
+            role: body.userRole as UserRole | undefined,
+            twoFactorEnabled:
+              body.twoFactorEnabled === undefined
+                ? undefined
+                : Boolean(body.twoFactorEnabled),
+          },
+          actor,
+          role,
+          verified.user.id
+        );
+        return NextResponse.json({ user: updated });
+      }
+
+      case "ADMIN_TOGGLE_USER_STATUS": {
+        if (role !== "ORGANIZER" || !verified.session.twoFactorVerified) {
+          throw new AuthorizationError(
+            "Solo un Organizador con 2FA verificado puede suspender/reactivar cuentas."
+          );
+        }
+        const toggled = container.authService.toggleUserStatus(
+          String(body.targetUserId ?? ""),
+          actor,
+          role,
+          verified.user.id
+        );
+        return NextResponse.json({ user: toggled });
+      }
+
       case "CREATE_TOURNAMENT": {
         const disciplineId: DisciplineId =
           (body.disciplineId as DisciplineId | undefined) ??
@@ -133,7 +322,8 @@ export async function POST(request: NextRequest) {
 
         const initialParticipants = initialParticipantsRaw.map((item, idx) => {
           const pId =
-            item.id || `prt_${Date.now().toString(36)}_${idx}_${Math.random().toString(36).slice(2, 5)}`;
+            item.id ||
+            `prt_${Date.now().toString(36)}_${idx}_${Math.random().toString(36).slice(2, 5)}`;
           const players = (item.players ?? []).map(
             (plName, pIdx) =>
               new Player({
@@ -202,7 +392,8 @@ export async function POST(request: NextRequest) {
 
       case "REGISTER_PARTICIPANT": {
         const pId = String(
-          body.participantId || `prt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`
+          body.participantId ||
+            `prt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`
         );
         const pName = String(body.participantName ?? "");
         const playerNames = Array.isArray(body.players)
@@ -414,12 +605,15 @@ export async function POST(request: NextRequest) {
       }
 
       default:
-        return NextResponse.json({ error: `Acción no soportada: ${action}` }, { status: 400 });
+        return NextResponse.json(
+          { error: `Acción no soportada: ${action}` },
+          { status: 400 }
+        );
     }
   } catch (error) {
-    const status =
-      error instanceof DomainError && error.code === "AUTHORIZATION_ERROR" ? 403 : 400;
-    const message = error instanceof Error ? error.message : "Error al procesar la operación.";
+    const status = errorToStatus(error);
+    const message =
+      error instanceof Error ? error.message : "Error al procesar la operación.";
     return NextResponse.json({ error: message }, { status });
   }
 }

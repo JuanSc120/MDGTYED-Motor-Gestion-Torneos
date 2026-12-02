@@ -52,3 +52,36 @@ export class AuthorizationError extends DomainError {
     this.name = "AuthorizationError";
   }
 }
+
+export class AuthenticationError extends DomainError {
+  constructor(message = "Credenciales inválidas o sesión no autenticada.") {
+    super(message, "AUTHENTICATION_ERROR");
+    this.name = "AuthenticationError";
+  }
+}
+
+export class TwoFactorRequiredError extends DomainError {
+  public readonly challengeId?: string;
+
+  constructor(
+    message = "Se requiere verificación de doble factor (2FA) para completar el acceso.",
+    challengeId?: string
+  ) {
+    super(message, "TWO_FACTOR_REQUIRED");
+    this.name = "TwoFactorRequiredError";
+    this.challengeId = challengeId;
+  }
+}
+
+export class InvalidTwoFactorCodeError extends DomainError {
+  public readonly attemptsRemaining?: number;
+
+  constructor(
+    message = "Código de doble factor inválido o expirado.",
+    attemptsRemaining?: number
+  ) {
+    super(message, "INVALID_TWO_FACTOR_CODE");
+    this.name = "InvalidTwoFactorCodeError";
+    this.attemptsRemaining = attemptsRemaining;
+  }
+}

@@ -66,7 +66,7 @@ import { Navbar } from "@/app/components/Navbar";
 import { StandingsTable } from "@/app/components/StandingsTable";
 import { StatisticsPanel } from "@/app/components/StatisticsPanel";
 import { STATUS_BADGES } from "@/app/components/types";
-import { useActiveRole, useMdgtyedContainer } from "@/app/components/useMdgtyedStore";
+import { useAuthSession, useMdgtyedContainer } from "@/app/components/useMdgtyedStore";
 
 type DetailTab = "bracket" | "standings" | "stats" | "rosters" | "audit";
 
@@ -151,7 +151,7 @@ export default function TournamentDetailPage() {
   const params = useParams<{ id: string }>();
   const tournamentId = params?.id ?? "";
 
-  const [role, setRole] = useActiveRole();
+  const { role, actorName, session } = useAuthSession();
   const { container, revision, refresh, getSerialized } = useMdgtyedContainer();
 
   const [activeTab, setActiveTab] = useState<DetailTab>("bracket");
@@ -177,8 +177,9 @@ export default function TournamentDetailPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const confettiFiredRef = useRef<string | null>(null);
 
-  const actor =
-    role === "ORGANIZER"
+  const actor = session
+    ? actorName
+    : role === "ORGANIZER"
       ? "Organizador MDGTYED"
       : role === "REFEREE"
         ? "Planillero / Árbitro"
@@ -295,7 +296,7 @@ export default function TournamentDetailPage() {
   if (!container) {
     return (
       <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)]">
-        <Navbar role={role} onRoleChange={setRole} />
+        <Navbar role={role} />
         <main className="mx-auto max-w-7xl px-4 py-8">
           <div className="h-64 animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]" />
         </main>
@@ -306,7 +307,7 @@ export default function TournamentDetailPage() {
   if (!serialized || !domainTournament) {
     return (
       <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)]">
-        <Navbar role={role} onRoleChange={setRole} />
+        <Navbar role={role} />
         <main className="mx-auto max-w-4xl space-y-4 px-4 py-12 text-center">
           <h1 className="font-display text-2xl font-black text-[var(--text-primary)]">Torneo no encontrado</h1>
           <p className="text-sm text-[var(--text-secondary)]">
@@ -327,7 +328,7 @@ export default function TournamentDetailPage() {
   if (viewComputed.restricted) {
     return (
       <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)]">
-        <Navbar role={role} onRoleChange={setRole} />
+        <Navbar role={role} />
         <main className="mx-auto max-w-4xl space-y-4 px-4 py-12">
           <div className="badge-match-live rounded-2xl border p-8 text-center">
             <Lock className="mx-auto h-10 w-10" />
@@ -335,16 +336,24 @@ export default function TournamentDetailPage() {
               Torneo Privado — Acceso Restringido
             </h1>
             <p className="mt-1 text-sm opacity-90">
-              Este torneo aún no ha sido publicado para espectadores. Cambia tu rol o
-              solicita al Organizador habilitar su publicación.
+              Este torneo aún no ha sido publicado para espectadores. Inicia sesión como
+              Organizador o solicita habilitar su publicación.
             </p>
-            <Link
-              href="/"
-              className="mt-5 inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 text-xs font-bold text-[var(--text-primary)]"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Volver al Dashboard
-            </Link>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+              <Link
+                href="/"
+                className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 text-xs font-bold text-[var(--text-primary)]"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Volver al Dashboard
+              </Link>
+              <Link
+                href={`/login?redirect=/torneos/${serialized.id}`}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#FF6B2C] px-4 py-2 text-xs font-extrabold text-white"
+              >
+                Iniciar Sesión
+              </Link>
+            </div>
           </div>
         </main>
       </div>
@@ -576,7 +585,7 @@ export default function TournamentDetailPage() {
 
   return (
     <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)] transition-colors duration-200">
-      <Navbar role={role} onRoleChange={setRole} />
+      <Navbar role={role} />
 
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
         <div className="no-print flex flex-wrap items-center justify-between gap-3">

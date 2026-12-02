@@ -5,6 +5,8 @@ import {
 } from "./InMemoryTournamentRepository";
 import { AuditLogEntry, InMemoryAuditRepository } from "./InMemoryAuditRepository";
 
+export { LocalStorageAuthRepository } from "./LocalStorageAuthRepository";
+
 const TOURNAMENTS_STORAGE_KEY = "mdgtyed_tournaments_v4";
 const AUDIT_STORAGE_KEY = "mdgtyed_audit_v4";
 

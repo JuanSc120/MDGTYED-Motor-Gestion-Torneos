@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
@@ -626,12 +627,18 @@ export function TournamentWizard({
 
   if (role !== "ORGANIZER") {
     return (
-      <div className="badge-paused rounded-2xl border p-6">
+      <div className="badge-paused space-y-3 rounded-2xl border p-6">
         <h2 className="text-lg font-bold">Acceso restringido a Organizador</h2>
-        <p className="mt-1 text-sm opacity-90">
-          Cambia el rol activo a <strong>Organizador / Admin</strong> en la barra superior
-          para diseñar y construir nuevos torneos con el patrón Builder.
+        <p className="text-sm opacity-90">
+          Inicia sesión con una cuenta de <strong>Organizador / Admin</strong> (con
+          verificación 2FA) para diseñar y construir nuevos torneos con el patrón Builder.
         </p>
+        <Link
+          href="/login?redirect=/torneos/crear"
+          className="inline-flex items-center gap-2 rounded-xl bg-[#FF6B2C] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#EA580C]"
+        >
+          Iniciar sesión como Organizador
+        </Link>
       </div>
     );
   }

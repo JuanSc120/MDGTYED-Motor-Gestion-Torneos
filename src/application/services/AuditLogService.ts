@@ -40,4 +40,8 @@ export class AuditLogService {
   public getTournamentHistory(tournamentId: string): readonly AuditLogEntry[] {
     return this.auditRepo.findByTournament(tournamentId);
   }
+
+  public getAllHistory(): readonly AuditLogEntry[] {
+    return this.auditRepo.findAll();
+  }
 }

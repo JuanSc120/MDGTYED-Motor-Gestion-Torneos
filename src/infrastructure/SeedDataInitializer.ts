@@ -1,3 +1,4 @@
+import { IAuthRepository, User, hashPasswordSync } from "@/domain/auth";
 import { AuditLogService } from "@/application/services/AuditLogService";
 import { EventService } from "@/application/services/EventService";
 import { ParticipantService } from "@/application/services/ParticipantService";
@@ -14,6 +15,7 @@ export interface SeedDependencies {
   scoreService: ScoreService;
   eventService: EventService;
   auditService: AuditLogService;
+  authRepo?: IAuthRepository;
 }
 
 interface ClubSeed {
@@ -78,6 +80,9 @@ function registerClub(
 
 export class SeedDataInitializer {
   public static seedIfEmpty(deps: SeedDependencies): void {
+    if (deps.authRepo) {
+      this.seedUsersIfEmpty(deps.authRepo);
+    }
     if (deps.tournamentRepo.findAll().length > 0) {
       return;
     }
@@ -87,6 +92,80 @@ export class SeedDataInitializer {
     this.seedTorneoRelampagoSabana(deps);
     this.seedChallengerSeriesValorant(deps);
     this.seedCopaInterfacultades(deps);
+  }
+
+  public static seedUsersIfEmpty(authRepo: IAuthRepository): void {
+    if (authRepo.findAllUsers().length > 0) {
+      return;
+    }
+
+    const now = "2026-12-01T10:00:00.000Z";
+    const seedUsers: User[] = [
+      {
+        id: "usr_admin_01",
+        name: "Alex Torres",
+        email: "admin@mdgtyed.com",
+        passwordHash: hashPasswordSync("Admin2026!"),
+        role: "ORGANIZER",
+        twoFactorEnabled: true,
+        twoFactorSecret: "JBSWY3DPEHPK3PXP",
+        backupCodes: [
+          "ADM1-8A4K",
+          "ADM2-9P2M",
+          "ADM3-4X7Q",
+          "ADM4-6T9W",
+          "ADM5-3N8R",
+          "ADM6-5V1Z",
+        ],
+        status: "ACTIVE",
+        createdAt: now,
+        lastLoginAt: null,
+      },
+      {
+        id: "usr_referee_01",
+        name: "Elena Morales",
+        email: "arbitro@mdgtyed.com",
+        passwordHash: hashPasswordSync("Arbitro2026!"),
+        role: "REFEREE",
+        twoFactorEnabled: true,
+        twoFactorSecret: "KRSXG5CTMVRXEZLU",
+        backupCodes: [
+          "REF1-7B2N",
+          "REF2-5K8P",
+          "REF3-9M4V",
+          "REF4-2D6H",
+          "REF5-8W3Q",
+          "REF6-4L9X",
+        ],
+        status: "ACTIVE",
+        createdAt: now,
+        lastLoginAt: null,
+      },
+      {
+        id: "usr_spectator_01",
+        name: "Carlos Vega",
+        email: "espectador@mdgtyed.com",
+        passwordHash: hashPasswordSync("Espectador2026!"),
+        role: "SPECTATOR",
+        twoFactorEnabled: false,
+        twoFactorSecret: "MZXW6YTBOI5W24TN",
+        backupCodes: [
+          "ESP1-6H3Y",
+          "ESP2-2C9R",
+          "ESP3-8F5T",
+          "ESP4-4J7N",
+          "ESP5-9P2K",
+          "ESP6-3V8M",
+        ],
+        status: "ACTIVE",
+        createdAt: now,
+        lastLoginAt: null,
+      },
+    ];
+
+    for (const user of seedUsers) {
+      authRepo.saveUser(user);
+    }
   }
 
   private static seedCopaUniversitariaBogota(deps: SeedDependencies): void {

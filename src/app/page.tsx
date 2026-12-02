@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
@@ -14,14 +14,17 @@ import {
   Gamepad2,
   GitBranch,
   Layers,
+  LogIn,
   MapPin,
   Plus,
   Search,
   Share2,
   ShieldAlert,
+  ShieldCheck,
   Swords,
   Trophy,
   Users,
+  X,
 } from "lucide-react";
 import {
   DISCIPLINE_CATALOG,
@@ -42,8 +45,8 @@ import { TeamCrest } from "@/components/TeamCrest";
 import { PatternBadge } from "@/components/branding/PatternBadge";
 import { HeroInteractiveBracket } from "./components/HeroInteractiveBracket";
 import { Navbar } from "./components/Navbar";
-import { STATUS_BADGES } from "./components/types";
-import { useActiveRole, useMdgtyedContainer } from "./components/useMdgtyedStore";
+import { ROLE_LABELS, STATUS_BADGES } from "./components/types";
+import { useAuthSession, useMdgtyedContainer } from "./components/useMdgtyedStore";
 
 type CategoryFilter = "ALL" | DisciplineCategory;
 type FormatCatalogTab = "BASIC" | "ADVANCED";
@@ -122,11 +125,29 @@ const FORMAT_CATALOG: readonly FormatCatalogItem[] = [
 ];
 
 export default function DashboardPage() {
-  const [role, setRole] = useActiveRole();
+  const { role, session, user } = useAuthSession();
   const { container, listSummaries } = useMdgtyedContainer();
   const [filter, setFilter] = useState<CategoryFilter>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [formatTab, setFormatTab] = useState<FormatCatalogTab>("BASIC");
+  const [welcomeBanner, setWelcomeBanner] = useState<{
+    role: string;
+    userName: string;
+  } | null>(null);
+
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem("mdgtyed_login_welcome");
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as { role: string; userName: string };
+      if (parsed?.userName && parsed?.role) {
+        setWelcomeBanner(parsed);
+      }
+      window.sessionStorage.removeItem("mdgtyed_login_welcome");
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
 
   const allSummaries = useMemo(() => listSummaries(role), [listSummaries, role]);
 
@@ -163,20 +184,59 @@ export default function DashboardPage() {
     <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)] transition-colors duration-200">
       <Navbar
         role={role}
-        onRoleChange={setRole}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
       />
 
       <main className="mx-auto max-w-[1440px] space-y-14 px-4 py-8 sm:px-6 lg:px-10">
+        {welcomeBanner && (
+          <div
+            role="status"
+            className="badge-live flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-semibold"
+          >
+            <div className="flex items-center gap-2.5">
+              <ShieldCheck className="h-4 w-4 shrink-0" />
+              <span>
+                Bienvenido, <strong>{welcomeBanner.userName}</strong>. Sesión iniciada con
+                rol{" "}
+                <strong>
+                  {ROLE_LABELS[welcomeBanner.role as keyof typeof ROLE_LABELS] ??
+                    welcomeBanner.role}
+                </strong>
+                .
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setWelcomeBanner(null)}
+              aria-label="Cerrar bienvenida"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
         {role !== "ORGANIZER" && (
-          <div className="badge-open flex items-center gap-3 rounded-lg border px-4 py-3 text-xs font-medium">
-            <ShieldAlert className="h-4 w-4 shrink-0 text-[var(--accent-esports)]" />
-            <span>
-              {role === "SPECTATOR"
-                ? "Modo Espectador / Participante activo: visualización 100 % de solo lectura sobre competiciones publicadas."
-                : "Modo Planillero / Árbitro activo: puedes operar marcadores y eventos dentro de cada torneo; la creación de torneos está reservada al Organizador."}
-            </span>
+          <div className="badge-open flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 text-xs font-medium">
+            <div className="flex items-center gap-3">
+              <ShieldAlert className="h-4 w-4 shrink-0 text-[var(--accent-esports)]" />
+              <span>
+                {role === "SPECTATOR"
+                  ? session && user
+                    ? `Sesión de ${user.name} (Espectador): visualización 100 % de solo lectura sobre competiciones publicadas.`
+                    : "Modo Visitante / Espectador activo: visualización de solo lectura sobre competiciones publicadas."
+                  : `Sesión de ${user?.name ?? "Árbitro"} (Planillero / Árbitro): puedes operar marcadores y eventos dentro de cada torneo; /admin y creación pertenecen al Organizador.`}
+              </span>
+            </div>
+            {!session && (
+              <Link
+                href="/login"
+                className="inline-flex items-center gap-1.5 rounded-md bg-[#FF6B2C] px-3 py-1 font-bold text-white transition hover:bg-[#EA580C]"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                Iniciar Sesión
+              </Link>
+            )}
           </div>
         )}
 
@@ -213,9 +273,13 @@ export default function DashboardPage() {
                   Crear Torneo Gratis
                 </Link>
               ) : (
-                <span className="inline-flex min-h-12 items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-xs font-bold text-[var(--text-secondary)]">
-                  Solo lectura — Cambia a Organizador para crear
-                </span>
+                <Link
+                  href="/login?redirect=/torneos/crear"
+                  className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-xs font-bold text-[var(--text-secondary)] transition hover:border-[#FF6B2C] hover:text-[#FF6B2C]"
+                >
+                  <LogIn className="h-4 w-4" />
+                  Inicia sesión como Organizador para crear
+                </Link>
               )}
 
               <Link

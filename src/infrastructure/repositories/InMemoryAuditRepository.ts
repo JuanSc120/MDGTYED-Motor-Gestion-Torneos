@@ -1,7 +1,14 @@
 export interface AuditLogEntry {
   readonly id: string;
   readonly tournamentId: string;
-  readonly entityType: "TOURNAMENT" | "MATCH" | "PARTICIPANT" | "RULES" | "CORRECTION";
+  readonly entityType:
+    | "TOURNAMENT"
+    | "MATCH"
+    | "PARTICIPANT"
+    | "RULES"
+    | "CORRECTION"
+    | "AUTH"
+    | "USER";
   readonly entityId: string;
   readonly action: string;
   readonly actor: string;

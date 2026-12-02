@@ -1,4 +1,5 @@
 import { AuditLogService } from "@/application/services/AuditLogService";
+import { AuthService } from "@/application/services/AuthService";
 import { EventService } from "@/application/services/EventService";
 import { MatchExecutionService } from "@/application/services/MatchExecutionService";
 import { ParticipantService } from "@/application/services/ParticipantService";
@@ -6,14 +7,17 @@ import { RulesService } from "@/application/services/RulesService";
 import { ScoreService } from "@/application/services/ScoreService";
 import { StandingsEngine } from "@/application/services/StandingsEngine";
 import { TournamentService } from "@/application/services/TournamentService";
+import type { IAuthRepository } from "@/domain/auth";
 import {
   IAuditRepository,
   InMemoryAuditRepository,
 } from "@/infrastructure/repositories/InMemoryAuditRepository";
+import { InMemoryAuthRepository } from "@/infrastructure/repositories/InMemoryAuthRepository";
 import {
   ITournamentRepository,
   InMemoryTournamentRepository,
 } from "@/infrastructure/repositories/InMemoryTournamentRepository";
+import { LocalStorageAuthRepository } from "@/infrastructure/repositories/LocalStorageAuthRepository";
 import {
   LocalStorageAuditRepository,
   LocalStorageTournamentRepository,
@@ -23,7 +27,9 @@ import { SeedDataInitializer } from "./SeedDataInitializer";
 export interface MdgtyedContainer {
   tournamentRepo: ITournamentRepository;
   auditRepo: IAuditRepository;
+  authRepo: IAuthRepository;
   auditService: AuditLogService;
+  authService: AuthService;
   standingsEngine: StandingsEngine;
   tournamentService: TournamentService;
   participantService: ParticipantService;
@@ -48,8 +54,12 @@ export function buildContainer(options?: {
   const auditRepo: IAuditRepository = useLocalStorage
     ? new LocalStorageAuditRepository()
     : new InMemoryAuditRepository();
+  const authRepo: IAuthRepository = useLocalStorage
+    ? new LocalStorageAuthRepository()
+    : new InMemoryAuthRepository();
 
   const auditService = new AuditLogService(auditRepo);
+  const authService = new AuthService(authRepo, auditService);
   const standingsEngine = new StandingsEngine();
   const participantService = new ParticipantService(tournamentRepo, auditService);
   const tournamentService = new TournamentService(
@@ -65,7 +75,9 @@ export function buildContainer(options?: {
   const container: MdgtyedContainer = {
     tournamentRepo,
     auditRepo,
+    authRepo,
     auditService,
+    authService,
     standingsEngine,
     tournamentService,
     participantService,
@@ -83,6 +95,7 @@ export function buildContainer(options?: {
       scoreService,
       eventService,
       auditService,
+      authRepo,
     });
   }
 
