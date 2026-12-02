@@ -8,6 +8,9 @@ import type {
   TeamStatistics,
 } from "@/domain/strategy/statistics/IStatisticsStrategy";
 import type { SerializedTournament } from "@/infrastructure/repositories/InMemoryTournamentRepository";
+import { DISCIPLINE_ACCENT_HEX } from "@/components/branding/DisciplineLogo";
+import { PatternBadge } from "@/components/branding/PatternBadge";
+import { TeamCrest } from "@/components/branding/TeamCrest";
 
 interface StatisticsPanelProps {
   tournament: SerializedTournament;
@@ -21,6 +24,7 @@ export function StatisticsPanel({
   playerStats,
 }: StatisticsPanelProps) {
   const meta = DISCIPLINE_CATALOG[tournament.disciplineId];
+  const accent = DISCIPLINE_ACCENT_HEX[tournament.disciplineId];
   const isEsports = meta.category === "ESPORTS";
   const isBasketball = tournament.disciplineId === "BASKETBALL";
   const isSets = tournament.disciplineId === "VOLLEYBALL_SETS";
@@ -34,17 +38,20 @@ export function StatisticsPanel({
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      <section className="rounded-2xl border border-[#243047] bg-[#111827] p-5 sm:p-6">
-        <div className="mb-4 flex items-center gap-2">
-          <BarChart3 className="h-4 w-4 text-emerald-400" />
-          <h3 className="text-base font-black text-white">
-            Rendimiento Colectivo ({meta.name})
-          </h3>
+      <section className="rounded-2xl border border-white/10 bg-[#0F1623] p-5 sm:p-6">
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <BarChart3 className="h-4 w-4" style={{ color: accent }} />
+            <h3 className="text-base font-black text-white">
+              Rendimiento Colectivo ({meta.name})
+            </h3>
+          </div>
+          <PatternBadge pattern="Strategy" />
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-left text-xs tabular-nums">
             <thead>
-              <tr className="border-b border-[#243047] text-slate-400 uppercase">
+              <tr className="border-b border-white/10 text-slate-400 uppercase">
                 <th className="py-2 pr-3">Equipo / Roster</th>
                 <th className="py-2 pr-3">PJ</th>
                 <th className="py-2 pr-3">% Vic.</th>
@@ -58,52 +65,75 @@ export function StatisticsPanel({
               </tr>
             </thead>
             <tbody>
-              {teamStats.map((t) => (
-                <tr key={t.participantId} className="border-b border-[#1e293b] text-slate-200">
-                  <td className="py-2.5 pr-3 font-bold text-white">{t.participantName}</td>
-                  <td className="py-2.5 pr-3">{t.played}</td>
-                  <td className="py-2.5 pr-3">
-                    {t.winPercentage === null ? "N/D" : `${t.winPercentage}%`}
-                  </td>
-                  {isEsports || isSets ? (
-                    <td className="py-2.5 pr-3">
-                      {t.mapsWon === null ? "N/D" : `${t.mapsWon} - ${t.mapsLost}`}
+              {teamStats.map((t) => {
+                const team = tournament.participants.find(
+                  (p) => p.id === t.participantId
+                );
+                return (
+                  <tr key={t.participantId} className="border-b border-white/5 text-slate-200">
+                    <td className="py-2.5 pr-3 font-bold text-white">
+                      <div className="flex items-center gap-2">
+                        {team && (
+                          <TeamCrest
+                            tag={team.tag ?? team.shortName}
+                            primaryColor={team.primaryColor}
+                            secondaryColor={team.secondaryColor}
+                            crestStyle={team.crestStyle}
+                            size={22}
+                          />
+                        )}
+                        <span>{t.participantName}</span>
+                      </div>
                     </td>
-                  ) : (
+                    <td className="py-2.5 pr-3">{t.played}</td>
                     <td className="py-2.5 pr-3">
-                      {t.cleanSheets === null ? "N/D" : t.cleanSheets}
+                      {t.winPercentage === null ? "N/D" : `${t.winPercentage}%`}
                     </td>
-                  )}
-                  {meta.isTacticalShooter && (
-                    <td className="py-2.5 pr-3">
-                      {t.roundsWon === null ? "N/D" : `${t.roundsWon} - ${t.roundsLost}`}
+                    {isEsports || isSets ? (
+                      <td className="py-2.5 pr-3">
+                        {t.mapsWon === null ? "N/D" : `${t.mapsWon} - ${t.mapsLost}`}
+                      </td>
+                    ) : (
+                      <td className="py-2.5 pr-3">
+                        {t.cleanSheets === null ? "N/D" : t.cleanSheets}
+                      </td>
+                    )}
+                    {meta.isTacticalShooter && (
+                      <td className="py-2.5 pr-3">
+                        {t.roundsWon === null ? "N/D" : `${t.roundsWon} - ${t.roundsLost}`}
+                      </td>
+                    )}
+                    <td className="py-2.5 font-semibold" style={{ color: accent }}>
+                      {t.difference}
                     </td>
-                  )}
-                  <td className="py-2.5 font-semibold text-emerald-300">{t.difference}</td>
-                </tr>
-              ))}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       </section>
 
-      <section className="rounded-2xl border border-[#243047] bg-[#111827] p-5 sm:p-6">
-        <div className="mb-4 flex items-center gap-2">
-          <Award className="h-4 w-4 text-cyan-300" />
-          <h3 className="text-base font-black text-white">
-            {isEsports
-              ? "Ranking Individual Esports (K / D / A & KDA)"
-              : isBasketball
-                ? "Líderes Individuales Baloncesto"
-                : isSets
-                  ? "Estadísticas por Jugador (Sets / Aces)"
-                  : "Goleadores y Disciplina"}
-          </h3>
+      <section className="rounded-2xl border border-white/10 bg-[#0F1623] p-5 sm:p-6">
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Award className="h-4 w-4 text-cyan-300" />
+            <h3 className="text-base font-black text-white">
+              {isEsports
+                ? "Ranking Individual Esports (K / D / A & KDA)"
+                : isBasketball
+                  ? "Líderes Individuales Baloncesto"
+                  : isSets
+                    ? "Estadísticas por Jugador (Sets / Aces)"
+                    : "Goleadores y Disciplina"}
+            </h3>
+          </div>
+          <PatternBadge pattern="Strategy" />
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-left text-xs tabular-nums">
             <thead>
-              <tr className="border-b border-[#243047] text-slate-400 uppercase">
+              <tr className="border-b border-white/10 text-slate-400 uppercase">
                 <th className="py-2 pr-3">Jugador</th>
                 <th className="py-2 pr-3">Equipo</th>
                 {isEsports ? (
@@ -137,7 +167,7 @@ export function StatisticsPanel({
             </thead>
             <tbody>
               {sortedPlayers.map((p) => (
-                <tr key={p.playerId} className="border-b border-[#1e293b] text-slate-200">
+                <tr key={p.playerId} className="border-b border-white/5 text-slate-200">
                   <td className="py-2.5 pr-3 font-bold text-white">{p.playerName}</td>
                   <td className="py-2.5 pr-3 text-slate-400">{p.participantName}</td>
                   {isEsports ? (

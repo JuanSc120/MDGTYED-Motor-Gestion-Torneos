@@ -3,7 +3,7 @@ import { EventService } from "@/application/services/EventService";
 import { ParticipantService } from "@/application/services/ParticipantService";
 import { ScoreService } from "@/application/services/ScoreService";
 import { TournamentService } from "@/application/services/TournamentService";
-import { Participant } from "@/domain/entities/Participant";
+import { CrestStyle, Participant } from "@/domain/entities/Participant";
 import { Player } from "@/domain/entities/Player";
 import { ITournamentRepository } from "@/infrastructure/repositories/InMemoryTournamentRepository";
 
@@ -44,17 +44,26 @@ export class SeedDataInitializer {
         scoringStrategyKey: "FOOTBALL_3_1_0",
         tieBreakOrder: ["GOAL_DIFFERENCE", "HEAD_TO_HEAD", "GOALS_FOR", "FAIR_PLAY"],
         statisticsStrategyKey: "FOOTBALL_STATS",
+        disciplineConfig: { periodDurationMinutes: 45, periodsCount: 2 },
         openRegistrationImmediately: true,
       },
       actor,
       "ORGANIZER"
     );
 
-    const teams = [
-      { id: "fut_ing", name: "Ingeniería FC", shortName: "ING", players: ["Carlos Ruiz", "Mateo Díaz", "Juan Torres"] },
-      { id: "fut_arq", name: "Arquitectura SC", shortName: "ARQ", players: ["Luis Mora", "Sofía Gómez", "Daniel Cruz"] },
-      { id: "fut_der", name: "Derecho United", shortName: "DER", players: ["Andrés Pérez", "Julián Vega", "Tomás Gil"] },
-      { id: "fut_adm", name: "Administración Athletic", shortName: "ADM", players: ["Camila Rojas", "David León", "Nicolás Paz"] },
+    const teams: Array<{
+      id: string;
+      name: string;
+      shortName: string;
+      primaryColor: string;
+      secondaryColor: string;
+      crestStyle: CrestStyle;
+      players: string[];
+    }> = [
+      { id: "fut_ing", name: "Ingeniería FC", shortName: "ING", primaryColor: "#10B981", secondaryColor: "#064E3B", crestStyle: "shield", players: ["Carlos Ruiz", "Mateo Díaz", "Juan Torres"] },
+      { id: "fut_arq", name: "Arquitectura SC", shortName: "ARQ", primaryColor: "#38BDF8", secondaryColor: "#0C4A6E", crestStyle: "crest", players: ["Luis Mora", "Sofía Gómez", "Daniel Cruz"] },
+      { id: "fut_der", name: "Derecho United", shortName: "DER", primaryColor: "#F59E0B", secondaryColor: "#451A03", crestStyle: "shield", players: ["Andrés Pérez", "Julián Vega", "Tomás Gil"] },
+      { id: "fut_adm", name: "Administración Athletic", shortName: "ADM", primaryColor: "#EF4444", secondaryColor: "#450A0A", crestStyle: "crest", players: ["Camila Rojas", "David León", "Nicolás Paz"] },
     ];
 
     teams.forEach((team, idx) => {
@@ -70,7 +79,16 @@ export class SeedDataInitializer {
       );
       deps.participantService.registerParticipant(
         id,
-        new Participant({ id: team.id, name: team.name, shortName: team.shortName, players }),
+        new Participant({
+          id: team.id,
+          name: team.name,
+          shortName: team.shortName,
+          tag: team.shortName,
+          primaryColor: team.primaryColor,
+          secondaryColor: team.secondaryColor,
+          crestStyle: team.crestStyle,
+          players,
+        }),
         actor,
         "ORGANIZER"
       );
@@ -236,21 +254,33 @@ export class SeedDataInitializer {
         scoringStrategyKey: "ESPORTS_SERIES_3_0",
         tieBreakOrder: ["HEAD_TO_HEAD", "MAP_DIFFERENTIAL", "ROUND_DIFFERENTIAL"],
         statisticsStrategyKey: "ESPORTS_STATS",
+        disciplineConfig: {
+          mapPool: ["Abyss", "Bind", "Haven", "Lotus", "Sunset"],
+          overtimeRule: "MR12 + Overtime Win-by-2",
+        },
         openRegistrationImmediately: true,
       },
       actor,
       "ORGANIZER"
     );
 
-    const rosters = [
-      { id: "val_lev", name: "Leviatán", shortName: "LEV", players: ["aspas", "kiNgg", "Mazino", "tex", "C0M"] },
-      { id: "val_kru", name: "KRÜ Esports", shortName: "KRU", players: ["keznit", "Melser", "Shyy", "heat", "mta"] },
-      { id: "val_sen", name: "Sentinels", shortName: "SEN", players: ["TenZ", "zekken", "johnqt", "Sacy", "Zellsis"] },
-      { id: "val_loud", name: "LOUD", shortName: "LOUD", players: ["Less", "Saadhak", "cauanzin", "tuyz", "pANcada"] },
-      { id: "val_fnc", name: "Fnatic", shortName: "FNC", players: ["Derke", "Boaster", "Alfajer", "Chronicle", "Leo"] },
-      { id: "val_prx", name: "Paper Rex", shortName: "PRX", players: ["f0rsakeN", "something", "Jinggg", "d4v41", "mindfreak"] },
-      { id: "val_drx", name: "DRX", shortName: "DRX", players: ["MaKo", "BuZz", "Foxy9", "BeYN", "Flashback"] },
-      { id: "val_th", name: "Team Heretics", shortName: "TH", players: ["MiniBoo", "Boo", "benjyfishy", "RieNs", "Wo0t"] },
+    const rosters: Array<{
+      id: string;
+      name: string;
+      shortName: string;
+      primaryColor: string;
+      secondaryColor: string;
+      crestStyle: CrestStyle;
+      players: string[];
+    }> = [
+      { id: "val_lev", name: "Leviatán", shortName: "LEV", primaryColor: "#0EA5E9", secondaryColor: "#0F172A", crestStyle: "wing", players: ["aspas", "kiNgg", "Mazino", "tex", "C0M"] },
+      { id: "val_kru", name: "KRÜ Esports", shortName: "KRU", primaryColor: "#EC4899", secondaryColor: "#1E1B4B", crestStyle: "hexagon", players: ["keznit", "Melser", "Shyy", "heat", "mta"] },
+      { id: "val_sen", name: "Sentinels", shortName: "SEN", primaryColor: "#EF4444", secondaryColor: "#18181B", crestStyle: "shield", players: ["TenZ", "zekken", "johnqt", "Sacy", "Zellsis"] },
+      { id: "val_loud", name: "LOUD", shortName: "LOUD", primaryColor: "#22C55E", secondaryColor: "#052E16", crestStyle: "hexagon", players: ["Less", "Saadhak", "cauanzin", "tuyz", "pANcada"] },
+      { id: "val_fnc", name: "Fnatic", shortName: "FNC", primaryColor: "#F97316", secondaryColor: "#18181B", crestStyle: "crest", players: ["Derke", "Boaster", "Alfajer", "Chronicle", "Leo"] },
+      { id: "val_prx", name: "Paper Rex", shortName: "PRX", primaryColor: "#F43F5E", secondaryColor: "#312E81", crestStyle: "wing", players: ["f0rsakeN", "something", "Jinggg", "d4v41", "mindfreak"] },
+      { id: "val_drx", name: "DRX", shortName: "DRX", primaryColor: "#3B82F6", secondaryColor: "#0F172A", crestStyle: "shield", players: ["MaKo", "BuZz", "Foxy9", "BeYN", "Flashback"] },
+      { id: "val_th", name: "Team Heretics", shortName: "TH", primaryColor: "#A855F7", secondaryColor: "#171717", crestStyle: "crest", players: ["MiniBoo", "Boo", "benjyfishy", "RieNs", "Wo0t"] },
     ];
 
     rosters.forEach((team, idx) => {
@@ -271,6 +301,10 @@ export class SeedDataInitializer {
           id: team.id,
           name: team.name,
           shortName: team.shortName,
+          tag: team.shortName,
+          primaryColor: team.primaryColor,
+          secondaryColor: team.secondaryColor,
+          crestStyle: team.crestStyle,
           seed: idx + 1,
           players,
         }),

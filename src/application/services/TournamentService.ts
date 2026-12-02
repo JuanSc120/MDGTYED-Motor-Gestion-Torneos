@@ -4,6 +4,7 @@ import { Tournament } from "@/domain/entities/Tournament";
 import {
   DisciplineCategory,
   DisciplineId,
+  DisciplineRuntimeConfig,
   LegacyTournamentFormat,
   ScoringStrategyKey,
   SeriesFormat,
@@ -34,6 +35,7 @@ export interface CreateTournamentInput {
   scoringStrategyKey: ScoringStrategyKey;
   tieBreakOrder: TieBreakStrategyKey[];
   statisticsStrategyKey?: StatisticsStrategyKey;
+  disciplineConfig?: DisciplineRuntimeConfig;
   initialParticipants?: Participant[];
   openRegistrationImmediately?: boolean;
 }
@@ -79,6 +81,9 @@ export class TournamentService {
     }
     if (input.statisticsStrategyKey) {
       builder.setStatisticsStrategy(input.statisticsStrategyKey);
+    }
+    if (input.disciplineConfig) {
+      builder.setDisciplineConfig(input.disciplineConfig);
     }
     if (input.initialParticipants && input.initialParticipants.length > 0) {
       builder.addInitialParticipants(input.initialParticipants);

@@ -8,6 +8,7 @@ import {
   DISCIPLINE_CATALOG,
   DisciplineCategory,
   DisciplineId,
+  DisciplineRuntimeConfig,
   LegacyTournamentFormat,
   MatchEventType,
   MatchScore,
@@ -34,6 +35,7 @@ export interface TournamentProps {
   capacity: TournamentCapacity;
   phases: TournamentPhaseConfig[];
   rules: TournamentRules;
+  disciplineConfig?: DisciplineRuntimeConfig;
   isPublished?: boolean;
   initialState?: ITournamentState;
   createdAt?: string;
@@ -51,6 +53,7 @@ export class Tournament {
   public readonly groupsCount?: number;
   public readonly capacity: TournamentCapacity;
   public readonly phases: readonly TournamentPhaseConfig[];
+  public readonly disciplineConfig?: DisciplineRuntimeConfig;
   public readonly createdAt: string;
 
   private _rules: TournamentRules;
@@ -80,6 +83,14 @@ export class Tournament {
     this.groupsCount = props.groupsCount;
     this.capacity = { ...props.capacity };
     this.phases = props.phases.map((p) => ({ ...p }));
+    this.disciplineConfig = props.disciplineConfig
+      ? {
+          ...props.disciplineConfig,
+          mapPool: props.disciplineConfig.mapPool
+            ? [...props.disciplineConfig.mapPool]
+            : undefined,
+        }
+      : undefined;
     this._rules = props.rules;
     this.isPublished = props.isPublished ?? false;
     this.state = props.initialState ?? new DraftState();

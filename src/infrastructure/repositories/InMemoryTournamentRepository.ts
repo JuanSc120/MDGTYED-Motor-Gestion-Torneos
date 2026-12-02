@@ -6,9 +6,11 @@ import { Tournament } from "@/domain/entities/Tournament";
 import { TournamentRules } from "@/domain/entities/TournamentRules";
 import {
   BracketSide,
+  CrestStyle,
   DISCIPLINE_CATALOG,
   DisciplineCategory,
   DisciplineId,
+  DisciplineRuntimeConfig,
   LegacyTournamentFormat,
   MatchScore,
   MatchStatusName,
@@ -49,6 +51,7 @@ export interface SerializedTournament {
   groupsCount?: number;
   capacity: TournamentCapacity;
   phases: TournamentPhaseConfig[];
+  disciplineConfig?: DisciplineRuntimeConfig;
   createdAt: string;
   rules: {
     disciplineId: DisciplineId;
@@ -69,6 +72,10 @@ export interface SerializedTournament {
     id: string;
     name: string;
     shortName: string;
+    tag: string;
+    primaryColor: string;
+    secondaryColor: string;
+    crestStyle: CrestStyle;
     seed?: number;
     region?: string;
     players: Array<{
@@ -172,6 +179,14 @@ export class InMemoryTournamentRepository implements ITournamentRepository {
       groupsCount: tournament.groupsCount,
       capacity: { ...tournament.capacity },
       phases: tournament.phases.map((p) => ({ ...p })),
+      disciplineConfig: tournament.disciplineConfig
+        ? {
+            ...tournament.disciplineConfig,
+            mapPool: tournament.disciplineConfig.mapPool
+              ? [...tournament.disciplineConfig.mapPool]
+              : undefined,
+          }
+        : undefined,
       createdAt: tournament.createdAt,
       rules: {
         disciplineId: tournament.rules.disciplineId,
@@ -192,6 +207,10 @@ export class InMemoryTournamentRepository implements ITournamentRepository {
         id: p.id,
         name: p.name,
         shortName: p.shortName,
+        tag: p.tag,
+        primaryColor: p.primaryColor,
+        secondaryColor: p.secondaryColor,
+        crestStyle: p.crestStyle,
         seed: p.seed,
         region: p.region,
         players: p.getPlayers().map((pl) => ({
@@ -274,6 +293,7 @@ export class InMemoryTournamentRepository implements ITournamentRepository {
       groupsCount: raw.groupsCount,
       capacity: raw.capacity,
       phases: raw.phases,
+      disciplineConfig: raw.disciplineConfig,
       rules,
       isPublished: raw.isPublished,
       initialState: this.restoreTournamentState(raw.state),
@@ -299,6 +319,10 @@ export class InMemoryTournamentRepository implements ITournamentRepository {
           id: p.id,
           name: p.name,
           shortName: p.shortName,
+          tag: p.tag,
+          primaryColor: p.primaryColor,
+          secondaryColor: p.secondaryColor,
+          crestStyle: p.crestStyle,
           seed: p.seed,
           region: p.region,
           players,

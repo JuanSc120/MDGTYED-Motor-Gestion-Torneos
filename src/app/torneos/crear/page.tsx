@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { PatternBadge } from "@/components/branding/PatternBadge";
 import { Navbar } from "@/app/components/Navbar";
 import { TournamentWizard } from "@/app/components/TournamentWizard";
 import { useActiveRole, useMdgtyedContainer } from "@/app/components/useMdgtyedStore";
@@ -12,7 +13,7 @@ export default function CreateTournamentPage() {
   const { container } = useMdgtyedContainer();
 
   return (
-    <div className="min-h-screen bg-[#0a0e17] text-slate-100">
+    <div className="min-h-screen bg-[#090D16] text-slate-100">
       <Navbar role={role} onRoleChange={setRole} showCreateButton={false} />
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
@@ -25,9 +26,12 @@ export default function CreateTournamentPage() {
               <ArrowLeft className="h-3.5 w-3.5" />
               Volver al Dashboard
             </Link>
-            <h1 className="mt-2 text-2xl font-black tracking-tight text-white">
-              Asistente de Creación de Torneo
-            </h1>
+            <div className="mt-2 flex flex-wrap items-center gap-2.5">
+              <h1 className="text-2xl font-black tracking-tight text-white">
+                Asistente de Creación de Torneo
+              </h1>
+              <PatternBadge pattern="Builder" />
+            </div>
           </div>
         </div>
 

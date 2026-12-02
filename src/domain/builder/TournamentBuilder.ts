@@ -5,6 +5,7 @@ import {
   DISCIPLINE_CATALOG,
   DisciplineCategory,
   DisciplineId,
+  DisciplineRuntimeConfig,
   LegacyTournamentFormat,
   ScoringStrategyKey,
   SeriesFormat,
@@ -174,6 +175,14 @@ export class TournamentBuilder implements ITournamentBuilder {
     return this;
   }
 
+  public setDisciplineConfig(config: DisciplineRuntimeConfig): this {
+    this.draft.disciplineConfig = {
+      ...config,
+      mapPool: config.mapPool ? [...config.mapPool] : undefined,
+    };
+    return this;
+  }
+
   public reset(): this {
     this.draft = this.createEmptyDraft();
     return this;
@@ -211,6 +220,7 @@ export class TournamentBuilder implements ITournamentBuilder {
       },
       phases: this.draft.phases,
       rules,
+      disciplineConfig: this.draft.disciplineConfig,
       isPublished: this.draft.isPublished ?? false,
       initialState: new DraftState(),
     });

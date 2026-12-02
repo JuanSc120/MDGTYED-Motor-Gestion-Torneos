@@ -25,10 +25,28 @@ export {
 } from "./Discipline";
 
 import type {
+  DisciplineId,
   LegacySportModality,
   MatchEventType,
   ScoringStrategyKey,
 } from "./Discipline";
+
+export type { CrestStyle } from "./Participant";
+
+export interface DisciplineRuntimeConfig {
+  mapPool?: string[];
+  overtimeRule?: string;
+  periodDurationMinutes?: number;
+  periodsCount?: number;
+  pointsPerSet?: number;
+}
+
+export const DISCIPLINE_MAP_POOLS: Partial<Record<DisciplineId, readonly string[]>> = {
+  VALORANT: ["Abyss", "Bind", "Haven", "Lotus", "Sunset", "Ascent", "Split"],
+  CS2: ["Mirage", "Inferno", "Nuke", "Ancient", "Anubis", "Dust2", "Vertigo"],
+  LOL: ["Summoner's Rift (Draft)", "Summoner's Rift (Fearless)"],
+  DOTA2: ["Captains Mode (Radiant/Dire)"],
+};
 
 export type SportModality = LegacySportModality;
 

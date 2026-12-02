@@ -3,6 +3,7 @@ import { Tournament } from "@/domain/entities/Tournament";
 import {
   DisciplineCategory,
   DisciplineId,
+  DisciplineRuntimeConfig,
   LegacyTournamentFormat,
   ScoringStrategyKey,
   SeriesFormat,
@@ -33,6 +34,7 @@ export interface TournamentBuildDraft {
   tieBreakOrder: TieBreakStrategyKey[];
   statisticsStrategyKey?: StatisticsStrategyKey;
   bestOfSets?: number;
+  disciplineConfig?: DisciplineRuntimeConfig;
   isPublished?: boolean;
   initialParticipants: Participant[];
 }
@@ -59,6 +61,7 @@ export interface ITournamentBuilder {
   setPhases(phases: TournamentPhaseConfig[]): this;
   setTieBreakOrder(criteria: TieBreakStrategyKey[]): this;
   setBestOfSets(bestOfSets: number): this;
+  setDisciplineConfig(config: DisciplineRuntimeConfig): this;
   setPublished(isPublished: boolean): this;
   reset(): this;
   build(): Tournament;

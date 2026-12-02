@@ -1,4 +1,4 @@
-import { Participant } from "@/domain/entities/Participant";
+import { CrestStyle, Participant } from "@/domain/entities/Participant";
 import { Player } from "@/domain/entities/Player";
 import { Tournament } from "@/domain/entities/Tournament";
 import { DISCIPLINE_CATALOG, TournamentFormat, UserRole } from "@/domain/entities/types";
@@ -19,45 +19,48 @@ import { AuditLogService } from "./AuditLogService";
 interface DemoRosterPreset {
   name: string;
   shortName: string;
+  primaryColor: string;
+  secondaryColor: string;
+  crestStyle: CrestStyle;
   players: string[];
 }
 
 const ESPORTS_DEMO_TEAMS: readonly DemoRosterPreset[] = [
-  { name: "Leviatán", shortName: "LEV", players: ["kiNgg", "aspas", "Mazino", "tex", "C0M"] },
-  { name: "KRÜ Esports", shortName: "KRU", players: ["keznit", "Melser", "Shyy", "heat", "mta"] },
-  { name: "Sentinels", shortName: "SEN", players: ["TenZ", "zekken", "johnqt", "Sacy", "Zellsis"] },
-  { name: "LOUD", shortName: "LOUD", players: ["Less", "Saadhak", "cauanzin", "tuyz", "pANcada"] },
-  { name: "Fnatic", shortName: "FNC", players: ["Boaster", "Derke", "Alfajer", "Chronicle", "Leo"] },
-  { name: "Paper Rex", shortName: "PRX", players: ["f0rsakeN", "something", "Jinggg", "d4v41", "mindfreak"] },
-  { name: "DRX", shortName: "DRX", players: ["MaKo", "BuZz", "Foxy9", "BeYN", "Flashback"] },
-  { name: "Team Heretics", shortName: "TH", players: ["Boo", "MiniBoo", "benjyfishy", "RieNs", "Wo0t"] },
-  { name: "G2 Esports", shortName: "G2", players: ["valyn", "trent", "JonahP", "leaf", "icy"] },
-  { name: "NRG Esports", shortName: "NRG", players: ["FNS", "s0m", "Ethan", "crashies", "Victor"] },
-  { name: "Gen.G", shortName: "GEN", players: ["Munchkin", "t3xture", "Meteor", "Lakia", "Karon"] },
-  { name: "EDward Gaming", shortName: "EDG", players: ["ZmjjKK", "CHICHOO", "nobody", "Smoggy", "S1Mon"] },
-  { name: "Cloud9", shortName: "C9", players: ["OXY", "Xeppaa", "runi", "moose", "vanity"] },
-  { name: "100 Thieves", shortName: "100T", players: ["Asuna", "Cryocells", "bang", "eeiu", "Boostio"] },
-  { name: "NAVI", shortName: "NAVI", players: ["ANGE1", "Shao", "Zyppan", "ardiis", "SUYGETSU"] },
-  { name: "Team Liquid", shortName: "TL", players: ["Jamppi", "nAts", "Enzo", "Keiko", "Mistic"] },
+  { name: "Leviatán", shortName: "LEV", primaryColor: "#0EA5E9", secondaryColor: "#0F172A", crestStyle: "wing", players: ["kiNgg", "aspas", "Mazino", "tex", "C0M"] },
+  { name: "KRÜ Esports", shortName: "KRU", primaryColor: "#EC4899", secondaryColor: "#1E1B4B", crestStyle: "hexagon", players: ["keznit", "Melser", "Shyy", "heat", "mta"] },
+  { name: "Sentinels", shortName: "SEN", primaryColor: "#EF4444", secondaryColor: "#18181B", crestStyle: "shield", players: ["TenZ", "zekken", "johnqt", "Sacy", "Zellsis"] },
+  { name: "LOUD", shortName: "LOUD", primaryColor: "#22C55E", secondaryColor: "#052E16", crestStyle: "hexagon", players: ["Less", "Saadhak", "cauanzin", "tuyz", "pANcada"] },
+  { name: "Fnatic", shortName: "FNC", primaryColor: "#F97316", secondaryColor: "#18181B", crestStyle: "crest", players: ["Boaster", "Derke", "Alfajer", "Chronicle", "Leo"] },
+  { name: "Paper Rex", shortName: "PRX", primaryColor: "#F43F5E", secondaryColor: "#312E81", crestStyle: "wing", players: ["f0rsakeN", "something", "Jinggg", "d4v41", "mindfreak"] },
+  { name: "DRX", shortName: "DRX", primaryColor: "#3B82F6", secondaryColor: "#0F172A", crestStyle: "shield", players: ["MaKo", "BuZz", "Foxy9", "BeYN", "Flashback"] },
+  { name: "Team Heretics", shortName: "TH", primaryColor: "#A855F7", secondaryColor: "#171717", crestStyle: "crest", players: ["Boo", "MiniBoo", "benjyfishy", "RieNs", "Wo0t"] },
+  { name: "G2 Esports", shortName: "G2", primaryColor: "#E11D48", secondaryColor: "#0F172A", crestStyle: "hexagon", players: ["valyn", "trent", "JonahP", "leaf", "icy"] },
+  { name: "NRG Esports", shortName: "NRG", primaryColor: "#06B6D4", secondaryColor: "#090D16", crestStyle: "shield", players: ["FNS", "s0m", "Ethan", "crashies", "Victor"] },
+  { name: "Gen.G", shortName: "GEN", primaryColor: "#EAB308", secondaryColor: "#111827", crestStyle: "crest", players: ["Munchkin", "t3xture", "Meteor", "Lakia", "Karon"] },
+  { name: "EDward Gaming", shortName: "EDG", primaryColor: "#DC2626", secondaryColor: "#0F172A", crestStyle: "wing", players: ["ZmjjKK", "CHICHOO", "nobody", "Smoggy", "S1Mon"] },
+  { name: "Cloud9", shortName: "C9", primaryColor: "#38BDF8", secondaryColor: "#0C4A6E", crestStyle: "hexagon", players: ["OXY", "Xeppaa", "runi", "moose", "vanity"] },
+  { name: "100 Thieves", shortName: "100T", primaryColor: "#EF4444", secondaryColor: "#09090B", crestStyle: "shield", players: ["Asuna", "Cryocells", "bang", "eeiu", "Boostio"] },
+  { name: "NAVI", shortName: "NAVI", primaryColor: "#FACC15", secondaryColor: "#1E293B", crestStyle: "wing", players: ["ANGE1", "Shao", "Zyppan", "ardiis", "SUYGETSU"] },
+  { name: "Team Liquid", shortName: "TL", primaryColor: "#2563EB", secondaryColor: "#0B1120", crestStyle: "crest", players: ["Jamppi", "nAts", "Enzo", "Keiko", "Mistic"] },
 ];
 
 const SPORTS_DEMO_TEAMS: readonly DemoRosterPreset[] = [
-  { name: "Ingeniería FC", shortName: "ING", players: ["Carlos Ruiz", "Mateo Díaz", "Juan Torres"] },
-  { name: "Arquitectura SC", shortName: "ARQ", players: ["Luis Mora", "Sofía Gómez", "Daniel Cruz"] },
-  { name: "Derecho United", shortName: "DER", players: ["Andrés Pérez", "Julián Vega", "Tomás Gil"] },
-  { name: "Administración Athletic", shortName: "ADM", players: ["Camila Rojas", "David León", "Nicolás Paz"] },
-  { name: "Medicina Atlético", shortName: "MED", players: ["Valentina Soto", "Sebastián Cano", "Gabriel Ortiz"] },
-  { name: "Psicología Club", shortName: "PSI", players: ["Mariana Silva", "Felipe Reyes", "Diego Castro"] },
-  { name: "Contaduría Real", shortName: "CON", players: ["Paula Méndez", "Esteban Lara", "Simón Vargas"] },
-  { name: "Sistemas Deportivo", shortName: "SIS", players: ["Laura Navarro", "Alejandro Peña", "Iván Ríos"] },
-  { name: "Economía Sporting", shortName: "ECO", players: ["Lucía Pardo", "Samuel Nieto", "Oscar Mejía"] },
-  { name: "Comunicación CF", shortName: "COM", players: ["Sara Morales", "Kevin Suárez", "Bruno Arias"] },
-  { name: "Diseño Titanes", shortName: "DIS", players: ["Elena Quintero", "Martín Hoyos", "César Acosta"] },
-  { name: "Industrial Halcones", shortName: "IND", players: ["Natalia Ibáñez", "Fabián Ochoa", "Hugo Blanco"] },
-  { name: "Ciencias Unión", shortName: "CIE", players: ["Valeria Franco", "Cristian Mora", "Emilio Cárdenas"] },
-  { name: "Educación FC", shortName: "EDU", players: ["Andrea Lozano", "Pablo Parra", "Raúl Cortés"] },
-  { name: "Posgrados AC", shortName: "POS", players: ["Diana Correa", "Jorge Serrano", "Ivonne Rincón"] },
-  { name: "Egresados Star", shortName: "EGR", players: ["Tatiana Arias", "Héctor Bernal", "Mauricio Salazar"] },
+  { name: "Ingeniería FC", shortName: "ING", primaryColor: "#10B981", secondaryColor: "#064E3B", crestStyle: "shield", players: ["Carlos Ruiz", "Mateo Díaz", "Juan Torres"] },
+  { name: "Arquitectura SC", shortName: "ARQ", primaryColor: "#38BDF8", secondaryColor: "#0C4A6E", crestStyle: "crest", players: ["Luis Mora", "Sofía Gómez", "Daniel Cruz"] },
+  { name: "Derecho United", shortName: "DER", primaryColor: "#F59E0B", secondaryColor: "#451A03", crestStyle: "shield", players: ["Andrés Pérez", "Julián Vega", "Tomás Gil"] },
+  { name: "Administración Athletic", shortName: "ADM", primaryColor: "#EF4444", secondaryColor: "#450A0A", crestStyle: "crest", players: ["Camila Rojas", "David León", "Nicolás Paz"] },
+  { name: "Medicina Atlético", shortName: "MED", primaryColor: "#14B8A6", secondaryColor: "#134E4A", crestStyle: "hexagon", players: ["Valentina Soto", "Sebastián Cano", "Gabriel Ortiz"] },
+  { name: "Psicología Club", shortName: "PSI", primaryColor: "#A855F7", secondaryColor: "#3B0764", crestStyle: "wing", players: ["Mariana Silva", "Felipe Reyes", "Diego Castro"] },
+  { name: "Contaduría Real", shortName: "CON", primaryColor: "#3B82F6", secondaryColor: "#172554", crestStyle: "crest", players: ["Paula Méndez", "Esteban Lara", "Simón Vargas"] },
+  { name: "Sistemas Deportivo", shortName: "SIS", primaryColor: "#06B6D4", secondaryColor: "#083344", crestStyle: "hexagon", players: ["Laura Navarro", "Alejandro Peña", "Iván Ríos"] },
+  { name: "Economía Sporting", shortName: "ECO", primaryColor: "#84CC16", secondaryColor: "#1A2E05", crestStyle: "shield", players: ["Lucía Pardo", "Samuel Nieto", "Oscar Mejía"] },
+  { name: "Comunicación CF", shortName: "COM", primaryColor: "#EC4899", secondaryColor: "#500724", crestStyle: "wing", players: ["Sara Morales", "Kevin Suárez", "Bruno Arias"] },
+  { name: "Diseño Titanes", shortName: "DIS", primaryColor: "#F97316", secondaryColor: "#431407", crestStyle: "hexagon", players: ["Elena Quintero", "Martín Hoyos", "César Acosta"] },
+  { name: "Industrial Halcones", shortName: "IND", primaryColor: "#6366F1", secondaryColor: "#1E1B4B", crestStyle: "wing", players: ["Natalia Ibáñez", "Fabián Ochoa", "Hugo Blanco"] },
+  { name: "Ciencias Unión", shortName: "CIE", primaryColor: "#22C55E", secondaryColor: "#052E16", crestStyle: "crest", players: ["Valeria Franco", "Cristian Mora", "Emilio Cárdenas"] },
+  { name: "Educación FC", shortName: "EDU", primaryColor: "#EAB308", secondaryColor: "#422006", crestStyle: "shield", players: ["Andrea Lozano", "Pablo Parra", "Raúl Cortés"] },
+  { name: "Posgrados AC", shortName: "POS", primaryColor: "#8B5CF6", secondaryColor: "#2E1065", crestStyle: "hexagon", players: ["Diana Correa", "Jorge Serrano", "Ivonne Rincón"] },
+  { name: "Egresados Star", shortName: "EGR", primaryColor: "#F43F5E", secondaryColor: "#4C0519", crestStyle: "crest", players: ["Tatiana Arias", "Héctor Bernal", "Mauricio Salazar"] },
 ];
 
 export class ParticipantService {
@@ -240,6 +243,10 @@ export class ParticipantService {
         id: pId,
         name: candidateName,
         shortName: preset.shortName,
+        tag: preset.shortName,
+        primaryColor: preset.primaryColor,
+        secondaryColor: preset.secondaryColor,
+        crestStyle: preset.crestStyle,
         seed: tournament.getParticipants().length + 1,
         players,
       });
@@ -494,6 +501,87 @@ export class ParticipantService {
       reason: published ? "Publicación en portal público" : "Ocultar del portal público",
       previousValue: prev,
       newValue: published,
+    });
+    return tournament;
+  }
+
+  public addOrUpdateRosterPlayer(
+    tournamentId: string,
+    participantId: string,
+    playerInput: {
+      id?: string;
+      name: string;
+      ign?: string;
+      number?: number;
+      position?: string;
+    },
+    actor: string,
+    role: UserRole
+  ): Tournament {
+    this.assertOrganizer(role);
+    const tournament = this.getOrThrow(tournamentId);
+    if (tournament.getStatus() === "FINALIZED") {
+      throw new InvalidStateTransitionError(
+        "No se puede modificar el roster de un torneo Finalizado."
+      );
+    }
+    const existingParticipant = tournament.getParticipantById(participantId);
+    if (!existingParticipant) {
+      throw new ValidationError(`No se encontró al participante ${participantId}.`);
+    }
+
+    const updatedPlayers = [...existingParticipant.getPlayers()];
+    const playerId =
+      playerInput.id?.trim() ||
+      `${participantId}_p${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 4)}`;
+
+    const nextPlayer = new Player({
+      id: playerId,
+      name: playerInput.name,
+      participantId,
+      ign: playerInput.ign?.trim() || undefined,
+      number: playerInput.number,
+      position: playerInput.position?.trim() || undefined,
+    });
+
+    const existingIdx = updatedPlayers.findIndex((pl) => pl.id === playerId);
+    if (existingIdx >= 0) {
+      updatedPlayers[existingIdx] = nextPlayer;
+    } else {
+      updatedPlayers.push(nextPlayer);
+    }
+
+    const updatedParticipant = new Participant({
+      id: existingParticipant.id,
+      name: existingParticipant.name,
+      shortName: existingParticipant.shortName,
+      tag: existingParticipant.tag,
+      primaryColor: existingParticipant.primaryColor,
+      secondaryColor: existingParticipant.secondaryColor,
+      crestStyle: existingParticipant.crestStyle,
+      seed: existingParticipant.seed,
+      region: existingParticipant.region,
+      players: updatedPlayers,
+    });
+
+    tournament.replaceInternalParticipant(updatedParticipant);
+    this.tournamentRepo.save(tournament);
+
+    this.auditService.record({
+      tournamentId,
+      entityType: "PARTICIPANT",
+      entityId: participantId,
+      action: existingIdx >= 0 ? "UPDATE_ROSTER_PLAYER" : "ADD_ROSTER_PLAYER",
+      actor,
+      role,
+      reason: `${existingIdx >= 0 ? "Edición" : "Incorporación"} de jugador ${nextPlayer.name} en ${existingParticipant.name}`,
+      newValue: {
+        playerId: nextPlayer.id,
+        name: nextPlayer.name,
+        ign: nextPlayer.ign,
+        number: nextPlayer.number,
+        position: nextPlayer.position,
+      },
     });
     return tournament;
   }

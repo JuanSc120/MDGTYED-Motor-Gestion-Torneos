@@ -1,9 +1,11 @@
 "use client";
 
 import React from "react";
-import { GitBranch, Play, Sparkles, Swords } from "lucide-react";
+import { Eye, GitBranch, Play, Sparkles, Swords } from "lucide-react";
 import { SERIES_FORMAT_LABELS, UserRole } from "@/domain/entities/types";
 import type { SerializedTournament } from "@/infrastructure/repositories/InMemoryTournamentRepository";
+import { DISCIPLINE_ACCENT_HEX } from "@/components/branding/DisciplineLogo";
+import { TeamCrest } from "@/components/branding/TeamCrest";
 import { MATCH_STATUS_BADGES } from "./types";
 
 interface BracketViewProps {
@@ -26,13 +28,17 @@ function MatchCard({
   role: UserRole;
   onSelectMatch: (matchId: string) => void;
 }) {
-  const getName = (id: string | null) => {
+  const accent = DISCIPLINE_ACCENT_HEX[tournament.disciplineId];
+
+  const getParticipant = (id: string | null) =>
+    id ? tournament.participants.find((p) => p.id === id) : undefined;
+
+  const homeTeam = getParticipant(match.homeParticipantId);
+  const awayTeam = getParticipant(match.awayParticipantId);
+
+  const getName = (id: string | null, team?: ReturnType<typeof getParticipant>) => {
     if (!id) return match.isBye ? "BYE" : "Por definir (TBD)";
-    return tournament.participants.find((p) => p.id === id)?.name ?? id;
-  };
-  const getTag = (id: string | null) => {
-    if (!id) return "--";
-    return tournament.participants.find((p) => p.id === id)?.shortName ?? "--";
+    return team?.name ?? id;
   };
 
   const statusBadge = MATCH_STATUS_BADGES[match.state] ?? MATCH_STATUS_BADGES.SCHEDULED!;
@@ -50,10 +56,10 @@ function MatchCard({
 
   return (
     <div
-      className={`rounded-xl border p-3 transition ${
+      className={`relative rounded-xl border p-3 transition ${
         match.state === "LIVE"
-          ? "border-rose-500/60 bg-[#181526] shadow-lg shadow-rose-500/10"
-          : "border-[#243047] bg-[#0d1320] hover:border-slate-500"
+          ? "border-rose-500/60 bg-[#151326] shadow-lg shadow-rose-500/10"
+          : "border-white/10 bg-[#090D16] hover:border-white/25"
       }`}
     >
       <div className="mb-2 flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider">
@@ -61,6 +67,9 @@ function MatchCard({
           {match.matchLabel ?? `${match.phaseName} · R${match.round}`}
         </span>
         <span className={`rounded-full border px-2 py-0.5 ${statusBadge.className}`}>
+          {match.state === "LIVE" && (
+            <span className="mr-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-rose-400" />
+          )}
           {statusBadge.label}
         </span>
       </div>
@@ -69,17 +78,27 @@ function MatchCard({
         <div
           className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs ${
             winnerId && winnerId === match.homeParticipantId
-              ? "bg-emerald-500/15 font-bold text-emerald-200"
-              : "bg-[#131b2c] text-slate-200"
+              ? "border border-emerald-500/30 bg-emerald-500/15 font-bold text-emerald-100"
+              : "bg-[#131B2E] text-slate-200"
           }`}
         >
-          <div className="flex items-center gap-2 truncate">
-            <span className="rounded bg-[#1e293b] px-1.5 py-0.5 text-[10px] font-black text-slate-300">
-              {getTag(match.homeParticipantId)}
-            </span>
-            <span className="truncate">{getName(match.homeParticipantId)}</span>
+          <div className="flex min-w-0 items-center gap-2">
+            {homeTeam ? (
+              <TeamCrest
+                tag={homeTeam.tag ?? homeTeam.shortName}
+                primaryColor={homeTeam.primaryColor}
+                secondaryColor={homeTeam.secondaryColor}
+                crestStyle={homeTeam.crestStyle}
+                size={22}
+              />
+            ) : (
+              <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded border border-white/10 bg-[#090D16] text-[9px] font-bold text-slate-500">
+                --
+              </span>
+            )}
+            <span className="truncate">{getName(match.homeParticipantId, homeTeam)}</span>
           </div>
-          <span className="ml-2 font-mono text-sm font-black text-white">
+          <span className="ml-2 font-mono text-sm font-black text-white tabular-nums">
             {match.isBye ? "-" : match.score.home}
           </span>
         </div>
@@ -87,28 +106,38 @@ function MatchCard({
         <div
           className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs ${
             winnerId && winnerId === match.awayParticipantId
-              ? "bg-emerald-500/15 font-bold text-emerald-200"
-              : "bg-[#131b2c] text-slate-200"
+              ? "border border-emerald-500/30 bg-emerald-500/15 font-bold text-emerald-100"
+              : "bg-[#131B2E] text-slate-200"
           }`}
         >
-          <div className="flex items-center gap-2 truncate">
-            <span className="rounded bg-[#1e293b] px-1.5 py-0.5 text-[10px] font-black text-slate-300">
-              {getTag(match.awayParticipantId)}
-            </span>
-            <span className="truncate">{getName(match.awayParticipantId)}</span>
+          <div className="flex min-w-0 items-center gap-2">
+            {awayTeam ? (
+              <TeamCrest
+                tag={awayTeam.tag ?? awayTeam.shortName}
+                primaryColor={awayTeam.primaryColor}
+                secondaryColor={awayTeam.secondaryColor}
+                crestStyle={awayTeam.crestStyle}
+                size={22}
+              />
+            ) : (
+              <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded border border-white/10 bg-[#090D16] text-[9px] font-bold text-slate-500">
+                --
+              </span>
+            )}
+            <span className="truncate">{getName(match.awayParticipantId, awayTeam)}</span>
           </div>
-          <span className="ml-2 font-mono text-sm font-black text-white">
+          <span className="ml-2 font-mono text-sm font-black text-white tabular-nums">
             {match.isBye ? "-" : match.score.away}
           </span>
         </div>
       </div>
 
       {periods.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1">
+        <div className="mt-2 flex flex-wrap gap-1 tabular-nums">
           {periods.map((p) => (
             <span
               key={p.number}
-              className="rounded border border-[#243047] bg-[#0b101b] px-1.5 py-0.5 text-[10px] font-semibold text-slate-300"
+              className="rounded border border-white/10 bg-[#0F1623] px-1.5 py-0.5 text-[10px] font-semibold text-slate-300"
             >
               {p.label}: {p.home}-{p.away}
             </span>
@@ -116,19 +145,29 @@ function MatchCard({
         </div>
       )}
 
-      <div className="mt-2.5 flex items-center justify-between border-t border-[#1e293b] pt-2">
-        <span className="text-[10px] text-slate-500">
+      <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2">
+        <span className="text-[10px] text-slate-500 tabular-nums">
           {SERIES_FORMAT_LABELS[match.seriesFormat ?? tournament.seriesFormat]}
-          {match.events.length > 0 ? ` · ${match.events.length} eventos` : ""}
+          {match.events.length > 0 ? ` · ${match.events.length} ev.` : ""}
         </span>
         {!match.isBye && (
           <button
             type="button"
             onClick={() => onSelectMatch(match.id)}
-            className="inline-flex items-center gap-1 rounded-md bg-[#1d283d] px-2.5 py-1 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500 hover:text-slate-950"
+            style={canOperate ? { borderColor: `${accent}55` } : undefined}
+            className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#131B2E] px-2.5 py-1 text-[11px] font-bold text-slate-100 transition hover:bg-white hover:text-slate-950"
           >
-            <Play className="h-3 w-3" />
-            {canOperate ? "Planillero" : "Detalle"}
+            {canOperate ? (
+              <>
+                <Play className="h-3 w-3" style={{ color: accent }} />
+                Planillero
+              </>
+            ) : (
+              <>
+                <Eye className="h-3 w-3 text-slate-400" />
+                Detalle
+              </>
+            )}
           </button>
         )}
       </div>
@@ -138,14 +177,14 @@ function MatchCard({
 
 function BracketColumns({
   title,
-  accentClass,
+  accentColor,
   matches,
   tournament,
   role,
   onSelectMatch,
 }: {
   title: string;
-  accentClass: string;
+  accentColor: string;
   matches: SerializedMatch[];
   tournament: SerializedTournament;
   role: UserRole;
@@ -155,37 +194,116 @@ function BracketColumns({
   const rounds = Array.from(new Set(matches.map((m) => m.round))).sort((a, b) => a - b);
 
   return (
-    <div className="space-y-3 rounded-2xl border border-[#243047] bg-[#111827] p-4 sm:p-5">
+    <div className="space-y-4 rounded-2xl border border-white/10 bg-[#0F1623] p-4 sm:p-5">
       <div className="flex items-center gap-2">
-        <GitBranch className={`h-4 w-4 ${accentClass}`} />
-        <h3 className={`text-sm font-black uppercase tracking-wider ${accentClass}`}>
+        <GitBranch className="h-4 w-4" style={{ color: accentColor }} />
+        <h3
+          className="text-sm font-black uppercase tracking-wider"
+          style={{ color: accentColor }}
+        >
           {title}
         </h3>
       </div>
 
-      <div className="flex gap-4 overflow-x-auto pb-2">
-        {rounds.map((round) => {
+      <div className="flex items-stretch overflow-x-auto pb-2">
+        {rounds.map((round, rIdx) => {
           const roundMatches = matches
             .filter((m) => m.round === round)
             .sort((a, b) => (a.matchOrder ?? 0) - (b.matchOrder ?? 0));
+          const nextRound = rounds[rIdx + 1];
+          const nextMatches =
+            nextRound !== undefined ? matches.filter((m) => m.round === nextRound) : [];
+          const hasNext = nextMatches.length > 0;
+          const halvesIntoNext = hasNext && roundMatches.length === nextMatches.length * 2;
+          const straightIntoNext = hasNext && roundMatches.length === nextMatches.length;
+
           const headerLabel =
             roundMatches[0]?.matchLabel?.replace(/\s+\d+$/, "") ?? `Ronda ${round}`;
 
           return (
-            <div key={round} className="min-w-[270px] flex-1 space-y-3">
-              <div className="rounded-lg border border-[#1e293b] bg-[#0b101b] px-3 py-1.5 text-center text-xs font-extrabold uppercase tracking-wide text-slate-300">
-                {headerLabel}
-              </div>
-              <div className="flex flex-col justify-around gap-3">
-                {roundMatches.map((m) => (
-                  <MatchCard
-                    key={m.id}
-                    match={m}
-                    tournament={tournament}
-                    role={role}
-                    onSelectMatch={onSelectMatch}
-                  />
-                ))}
+            <div key={round} className="flex items-stretch">
+              <div className="flex min-w-[275px] flex-col">
+                <div className="mb-3 rounded-lg border border-white/10 bg-[#090D16] px-3 py-1.5 text-center text-xs font-extrabold uppercase tracking-wide text-slate-300">
+                  {headerLabel}
+                </div>
+
+                {halvesIntoNext ? (
+                  <div className="flex flex-1 flex-col justify-around gap-4">
+                    {Array.from({ length: Math.ceil(roundMatches.length / 2) }, (_, pairIdx) => {
+                      const topMatch = roundMatches[pairIdx * 2];
+                      const bottomMatch = roundMatches[pairIdx * 2 + 1];
+                      return (
+                        <div key={pairIdx} className="relative flex flex-1 flex-col justify-around gap-3 pr-7">
+                          {topMatch && (
+                            <MatchCard
+                              match={topMatch}
+                              tournament={tournament}
+                              role={role}
+                              onSelectMatch={onSelectMatch}
+                            />
+                          )}
+                          {bottomMatch && (
+                            <MatchCard
+                              match={bottomMatch}
+                              tournament={tournament}
+                              role={role}
+                              onSelectMatch={onSelectMatch}
+                            />
+                          )}
+                          {/* Conector SVG en horquilla hacia la siguiente ronda */}
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 28 100"
+                            preserveAspectRatio="none"
+                            className="pointer-events-none absolute right-0 top-[24%] h-[52%] w-7"
+                          >
+                            <path
+                              d="M0 2 H14 V98 H0 M14 50 H28"
+                              fill="none"
+                              stroke="rgba(148,163,184,0.38)"
+                              strokeWidth="2"
+                              vectorEffect="non-scaling-stroke"
+                            />
+                          </svg>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="flex flex-1 flex-col justify-around gap-3">
+                    {roundMatches.map((m) => (
+                      <div
+                        key={m.id}
+                        className={`relative ${straightIntoNext ? "pr-7" : ""}`}
+                      >
+                        <MatchCard
+                          match={m}
+                          tournament={tournament}
+                          role={role}
+                          onSelectMatch={onSelectMatch}
+                        />
+                        {straightIntoNext && (
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 28 10"
+                            preserveAspectRatio="none"
+                            className="pointer-events-none absolute right-0 top-1/2 h-2.5 w-7 -translate-y-1/2"
+                          >
+                            <line
+                              x1="0"
+                              y1="5"
+                              x2="28"
+                              y2="5"
+                              stroke="rgba(148,163,184,0.38)"
+                              strokeWidth="2"
+                              vectorEffect="non-scaling-stroke"
+                            />
+                          </svg>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           );
@@ -201,16 +319,18 @@ export function BracketView({
   onSelectMatch,
   onGenerateSwissRound,
 }: BracketViewProps) {
+  const accent = DISCIPLINE_ACCENT_HEX[tournament.disciplineId];
+
   if (tournament.matches.length === 0) {
     return (
-      <section className="rounded-2xl border border-dashed border-[#2c3b57] bg-[#111827] p-10 text-center">
+      <section className="rounded-2xl border border-dashed border-white/15 bg-[#0F1623] p-10 text-center">
         <Swords className="mx-auto h-8 w-8 text-slate-500" />
         <h3 className="mt-3 text-base font-bold text-white">
           Fixture aún no generado
         </h3>
         <p className="mt-1 text-sm text-slate-400">
           Inscribe al menos {tournament.capacity.min} participantes, cierra inscripciones y
-          genera el fixture desde la barra superior de estado.
+          genera el fixture desde el encabezado del torneo.
         </p>
       </section>
     );
@@ -225,7 +345,7 @@ export function BracketView({
       <div className="space-y-6">
         <BracketColumns
           title="Upper Bracket"
-          accentClass="text-emerald-400"
+          accentColor={accent}
           matches={upper}
           tournament={tournament}
           role={role}
@@ -233,7 +353,7 @@ export function BracketView({
         />
         <BracketColumns
           title="Lower Bracket"
-          accentClass="text-amber-400"
+          accentColor="#F59E0B"
           matches={lower}
           tournament={tournament}
           role={role}
@@ -241,7 +361,7 @@ export function BracketView({
         />
         <BracketColumns
           title="Grand Final"
-          accentClass="text-cyan-300"
+          accentColor="#38BDF8"
           matches={grandFinal}
           tournament={tournament}
           role={role}
@@ -255,7 +375,7 @@ export function BracketView({
     return (
       <BracketColumns
         title="Eliminación Directa"
-        accentClass="text-emerald-400"
+        accentColor={accent}
         matches={tournament.matches}
         tournament={tournament}
         role={role}
@@ -279,9 +399,12 @@ export function BracketView({
             return (
               <div
                 key={gName}
-                className="space-y-3 rounded-2xl border border-[#243047] bg-[#111827] p-4"
+                className="space-y-3 rounded-2xl border border-white/10 bg-[#0F1623] p-4"
               >
-                <h3 className="text-sm font-black uppercase tracking-wider text-emerald-300">
+                <h3
+                  className="text-sm font-black uppercase tracking-wider"
+                  style={{ color: accent }}
+                >
                   {gName}
                 </h3>
                 <div className="grid gap-3">
@@ -302,7 +425,7 @@ export function BracketView({
 
         <BracketColumns
           title="Playoffs / Llaves Finales"
-          accentClass="text-cyan-300"
+          accentColor="#38BDF8"
           matches={playoffMatches}
           tournament={tournament}
           role={role}
@@ -353,9 +476,12 @@ export function BracketView({
           return (
             <section
               key={round}
-              className="space-y-3 rounded-2xl border border-[#243047] bg-[#111827] p-5"
+              className="space-y-3 rounded-2xl border border-white/10 bg-[#0F1623] p-5"
             >
-              <h3 className="text-xs font-black uppercase tracking-wider text-emerald-300">
+              <h3
+                className="text-xs font-black uppercase tracking-wider tabular-nums"
+                style={{ color: accent }}
+              >
                 Jornada / Ronda {round}
               </h3>
               <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">

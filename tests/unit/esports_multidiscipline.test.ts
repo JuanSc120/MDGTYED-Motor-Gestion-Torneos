@@ -10,6 +10,7 @@ import { TournamentBuilder } from "@/domain/builder/TournamentBuilder";
 import { Participant } from "@/domain/entities/Participant";
 import { Player } from "@/domain/entities/Player";
 import {
+  AuthorizationError,
   TournamentConfigurationError,
   ValidationError,
 } from "@/domain/errors/DomainError";
@@ -341,5 +342,103 @@ describe("Multideporte, Esports, Bo3, Doble Eliminación y KDA", () => {
     });
     expect(r1).toHaveLength(2);
     expect(r1[0]!.homeParticipantId).not.toBe(r1[0]!.awayParticipantId);
+  });
+
+  it("Branding de escudos, disciplineConfig, gestión de Roster y control RBAC funcionan integralmente", () => {
+    const container = buildContainer({ useLocalStorage: false, seed: false });
+
+    // RBAC: Espectador o Planillero no pueden crear torneos
+    expect(() =>
+      container.tournamentService.createTournament(
+        {
+          name: "Intento no autorizado",
+          organizer: "Espectador",
+          isPublished: true,
+          category: "ESPORTS",
+          disciplineId: "CS2",
+          format: "SINGLE_ELIMINATION",
+          seriesFormat: "BO3",
+          maxParticipants: 4,
+          scoringStrategyKey: "ESPORTS_SERIES_3_0",
+          tieBreakOrder: ["HEAD_TO_HEAD"],
+        },
+        "Viewer",
+        "SPECTATOR"
+      )
+    ).toThrow(AuthorizationError);
+
+    const created = container.tournamentService.createTournament(
+      {
+        id: "trn_cs2_major",
+        name: "CS2 Major Universitario",
+        organizer: "Liga CS2",
+        isPublished: true,
+        category: "ESPORTS",
+        disciplineId: "CS2",
+        format: "SINGLE_ELIMINATION",
+        seriesFormat: "BO3",
+        maxParticipants: 4,
+        scoringStrategyKey: "ESPORTS_SERIES_3_0",
+        tieBreakOrder: ["HEAD_TO_HEAD", "MAP_DIFFERENTIAL"],
+        disciplineConfig: {
+          mapPool: ["Mirage", "Inferno", "Nuke", "Ancient", "Anubis"],
+          overtimeRule: "MR12 + Overtime MR3",
+        },
+        initialParticipants: [
+          new Participant({
+            id: "cs_navi",
+            name: "NAVI",
+            tag: "NAVI",
+            primaryColor: "#FACC15",
+            secondaryColor: "#1E293B",
+            crestStyle: "wing",
+          }),
+          new Participant({
+            id: "cs_faze",
+            name: "FaZe Clan",
+            tag: "FAZE",
+            primaryColor: "#EF4444",
+            secondaryColor: "#090D16",
+            crestStyle: "hexagon",
+          }),
+        ],
+        openRegistrationImmediately: true,
+      },
+      "Org CS2",
+      "ORGANIZER"
+    );
+
+    expect(created.disciplineConfig?.mapPool).toContain("Mirage");
+
+    // Gestión de Roster: Referí no puede modificar roster, Organizador sí
+    expect(() =>
+      container.participantService.addOrUpdateRosterPlayer(
+        created.id,
+        "cs_navi",
+        { name: "s1mple", ign: "s1mple", number: 1, position: "AWPer" },
+        "Árbitro",
+        "REFEREE"
+      )
+    ).toThrow(AuthorizationError);
+
+    const withPlayer = container.participantService.addOrUpdateRosterPlayer(
+      created.id,
+      "cs_navi",
+      { id: "navi_p1", name: "Valeriy Vakhovskiy", ign: "b1t", number: 7, position: "Rifler" },
+      "Org CS2",
+      "ORGANIZER"
+    );
+
+    const snapshot = container.tournamentRepo.exportSnapshot();
+    const freshRepo = new InMemoryTournamentRepository();
+    freshRepo.importSnapshot(snapshot);
+    const restored = freshRepo.findById(withPlayer.id)!;
+
+    const navi = restored.getParticipantById("cs_navi")!;
+    expect(navi.tag).toBe("NAVI");
+    expect(navi.primaryColor).toBe("#FACC15");
+    expect(navi.crestStyle).toBe("wing");
+    expect(navi.getPlayers()[0]!.ign).toBe("b1t");
+    expect(restored.disciplineConfig?.overtimeRule).toBe("MR12 + Overtime MR3");
   });
 });

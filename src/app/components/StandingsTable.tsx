@@ -11,6 +11,9 @@ import {
 import type { StandingEntry } from "@/domain/strategy/tiebreak/ITieBreakStrategy";
 import type { RuleChangePreview } from "@/application/services/RulesService";
 import type { SerializedTournament } from "@/infrastructure/repositories/InMemoryTournamentRepository";
+import { DISCIPLINE_ACCENT_HEX } from "@/components/branding/DisciplineLogo";
+import { PatternBadge } from "@/components/branding/PatternBadge";
+import { TeamCrest } from "@/components/branding/TeamCrest";
 import { SCORING_DETAILS, TIEBREAK_LABELS } from "./types";
 
 interface StandingsTableProps {
@@ -45,6 +48,7 @@ export function StandingsTable({
   onApplyRules,
 }: StandingsTableProps) {
   const meta = DISCIPLINE_CATALOG[tournament.disciplineId];
+  const accent = DISCIPLINE_ACCENT_HEX[tournament.disciplineId];
   const isEsports = meta.category === "ESPORTS";
   const isSets = tournament.disciplineId === "VOLLEYBALL_SETS";
   const allowsDraw = meta.allowsDraw;
@@ -81,15 +85,18 @@ export function StandingsTable({
 
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-[#243047] bg-[#111827] p-5 sm:p-6">
+      <section className="print-surface rounded-2xl border border-white/10 bg-[#0F1623] p-5 sm:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="text-lg font-black text-white">
-              Tabla de Posiciones ({meta.name})
-            </h2>
-            <p className="text-xs text-slate-400">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-lg font-black text-white">
+                Tabla de Posiciones ({meta.name})
+              </h2>
+              <PatternBadge pattern="Strategy" />
+            </div>
+            <p className="mt-1 text-xs text-slate-400 tabular-nums">
               Reglas v{tournament.rules.version}:{" "}
-              <strong className="text-emerald-300">
+              <strong style={{ color: accent }}>
                 {SCORING_DETAILS[tournament.rules.scoringStrategyKey].label}
               </strong>
               {" · Desempate: "}
@@ -108,7 +115,7 @@ export function StandingsTable({
                 setPreview(null);
                 setShowEditor((v) => !v);
               }}
-              className="inline-flex items-center gap-2 rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3.5 py-2 text-xs font-bold text-cyan-200 hover:bg-cyan-500/25"
+              className="no-print inline-flex items-center gap-2 rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3.5 py-2 text-xs font-bold text-cyan-200 hover:bg-cyan-500/25"
             >
               <Settings2 className="h-4 w-4" />
               {showEditor ? "Cerrar Editor Strategy" : "Cambiar Estrategia en Vivo"}
@@ -117,10 +124,13 @@ export function StandingsTable({
         </div>
 
         {showEditor && role === "ORGANIZER" && (
-          <div className="mb-6 space-y-4 rounded-xl border border-cyan-500/30 bg-[#0b101b] p-4">
-            <h3 className="text-xs font-extrabold uppercase tracking-wider text-cyan-300">
-              Cambio Dinámico de Estrategia (Patrón Strategy + Vista Previa + Rollback)
-            </h3>
+          <div className="no-print mb-6 space-y-4 rounded-xl border border-cyan-500/30 bg-[#090D16] p-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-cyan-300">
+                Cambio Dinámico de Estrategia (Vista Previa + Rollback)
+              </h3>
+              <PatternBadge pattern="Strategy" />
+            </div>
 
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
@@ -133,7 +143,7 @@ export function StandingsTable({
                     setDraftScoring(e.target.value as ScoringStrategyKey);
                     setPreview(null);
                   }}
-                  className="min-h-10 w-full rounded-lg border border-[#2c3b57] bg-[#111827] px-3 text-xs font-semibold text-white"
+                  className="min-h-10 w-full rounded-lg border border-white/15 bg-[#0F1623] px-3 text-xs font-semibold text-white"
                 >
                   {meta.allowedScoringKeys.map((k) => (
                     <option key={k} value={k}>
@@ -150,7 +160,7 @@ export function StandingsTable({
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="Ej. Ajuste reglamentario aprobado por comité"
-                  className="min-h-10 w-full rounded-lg border border-[#2c3b57] bg-[#111827] px-3 text-xs text-white"
+                  className="min-h-10 w-full rounded-lg border border-white/15 bg-[#0F1623] px-3 text-xs text-white"
                 />
               </div>
 
@@ -167,7 +177,7 @@ export function StandingsTable({
                     return (
                       <div
                         key={k}
-                        className="flex items-center justify-between rounded-lg border border-[#243047] bg-[#111827] px-2.5 py-1.5 text-xs"
+                        className="flex items-center justify-between rounded-lg border border-white/10 bg-[#0F1623] px-2.5 py-1.5 text-xs"
                       >
                         <label className="flex cursor-pointer items-center gap-2 text-slate-200">
                           <input
@@ -180,14 +190,14 @@ export function StandingsTable({
                         </label>
                         {active && (
                           <div className="flex items-center gap-1">
-                            <span className="mr-1 text-[10px] font-bold text-emerald-400">
+                            <span className="mr-1 text-[10px] font-bold text-emerald-400 tabular-nums">
                               #{idx + 1}
                             </span>
                             <button
                               type="button"
                               disabled={idx === 0}
                               onClick={() => moveTb(idx, -1)}
-                              className="rounded border border-[#243047] p-0.5 text-slate-300 disabled:opacity-30"
+                              className="rounded border border-white/10 p-0.5 text-slate-300 disabled:opacity-30"
                             >
                               <ArrowUp className="h-3 w-3" />
                             </button>
@@ -195,7 +205,7 @@ export function StandingsTable({
                               type="button"
                               disabled={idx === draftTieBreak.length - 1}
                               onClick={() => moveTb(idx, 1)}
-                              className="rounded border border-[#243047] p-0.5 text-slate-300 disabled:opacity-30"
+                              className="rounded border border-white/10 p-0.5 text-slate-300 disabled:opacity-30"
                             >
                               <ArrowDown className="h-3 w-3" />
                             </button>
@@ -234,7 +244,7 @@ export function StandingsTable({
             </div>
 
             {preview && (
-              <div className="rounded-lg border border-[#243047] bg-[#111827] p-3 text-xs">
+              <div className="rounded-lg border border-white/10 bg-[#0F1623] p-3 text-xs tabular-nums">
                 {preview.altersStartedKnockout && (
                   <p className="mb-2 flex items-center gap-1.5 font-bold text-rose-300">
                     <AlertTriangle className="h-4 w-4" />
@@ -249,7 +259,7 @@ export function StandingsTable({
                   {preview.proposedStandings.map((s) => (
                     <span
                       key={s.participantId}
-                      className="rounded-md border border-[#243047] bg-[#0b101b] px-2.5 py-1 text-slate-200"
+                      className="rounded-md border border-white/10 bg-[#090D16] px-2.5 py-1 text-slate-200"
                     >
                       #{s.position} {s.participantName} ({s.points} pts)
                     </span>
@@ -278,34 +288,52 @@ export function StandingsTable({
               </tr>
             </thead>
             <tbody>
-              {standings.map((row) => (
-                <tr key={row.participantId}>
-                  <td data-label="Pos" className="font-black text-white">
-                    {row.position}
-                    {row.isTied ? " =" : ""}
-                  </td>
-                  <th scope="row">{row.participantName}</th>
-                  <td data-label="PJ">{row.played}</td>
-                  <td data-label="PG">{row.won}</td>
-                  {allowsDraw && <td data-label="PE">{row.drawn}</td>}
-                  <td data-label="PP">{row.lost}</td>
-                  <td data-label="A favor">
-                    {isEsports || isSets ? row.mapsWon : row.goalsFor}
-                  </td>
-                  <td data-label="En contra">
-                    {isEsports || isSets ? row.mapsLost : row.goalsAgainst}
-                  </td>
-                  <td data-label="DIF">
-                    {isEsports || isSets ? row.mapDifferential : row.goalDifference}
-                  </td>
-                  {meta.isTacticalShooter && (
-                    <td data-label="Rondas +/-">{row.roundDifferential}</td>
-                  )}
-                  <td data-label="PTS" className="font-black text-emerald-400">
-                    {row.points}
-                  </td>
-                </tr>
-              ))}
+              {standings.map((row) => {
+                const team = tournament.participants.find(
+                  (p) => p.id === row.participantId
+                );
+                return (
+                  <tr key={row.participantId}>
+                    <td data-label="Pos" className="font-black text-white">
+                      {row.position}
+                      {row.isTied ? " =" : ""}
+                    </td>
+                    <th scope="row">
+                      <div className="flex items-center gap-2.5">
+                        {team && (
+                          <TeamCrest
+                            tag={team.tag ?? team.shortName}
+                            primaryColor={team.primaryColor}
+                            secondaryColor={team.secondaryColor}
+                            crestStyle={team.crestStyle}
+                            size={26}
+                          />
+                        )}
+                        <span>{row.participantName}</span>
+                      </div>
+                    </th>
+                    <td data-label="PJ">{row.played}</td>
+                    <td data-label="PG">{row.won}</td>
+                    {allowsDraw && <td data-label="PE">{row.drawn}</td>}
+                    <td data-label="PP">{row.lost}</td>
+                    <td data-label="A favor">
+                      {isEsports || isSets ? row.mapsWon : row.goalsFor}
+                    </td>
+                    <td data-label="En contra">
+                      {isEsports || isSets ? row.mapsLost : row.goalsAgainst}
+                    </td>
+                    <td data-label="DIF">
+                      {isEsports || isSets ? row.mapDifferential : row.goalDifference}
+                    </td>
+                    {meta.isTacticalShooter && (
+                      <td data-label="Rondas +/-">{row.roundDifferential}</td>
+                    )}
+                    <td data-label="PTS" className="font-black" style={{ color: accent }}>
+                      {row.points}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
