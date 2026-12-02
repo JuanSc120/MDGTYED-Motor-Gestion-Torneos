@@ -11,9 +11,9 @@ import {
 import type { StandingEntry } from "@/domain/strategy/tiebreak/ITieBreakStrategy";
 import type { RuleChangePreview } from "@/application/services/RulesService";
 import type { SerializedTournament } from "@/infrastructure/repositories/InMemoryTournamentRepository";
-import { DISCIPLINE_ACCENT_HEX } from "@/components/branding/DisciplineLogo";
+import { DISCIPLINE_ACCENT_HEX } from "@/components/BrandLogos";
 import { PatternBadge } from "@/components/branding/PatternBadge";
-import { TeamCrest } from "@/components/branding/TeamCrest";
+import { TeamCrest } from "@/components/TeamCrest";
 import { SCORING_DETAILS, TIEBREAK_LABELS } from "./types";
 
 interface StandingsTableProps {
@@ -85,16 +85,16 @@ export function StandingsTable({
 
   return (
     <div className="space-y-6">
-      <section className="print-surface rounded-2xl border border-white/10 bg-[#0F1623] p-5 sm:p-6">
+      <section className="print-surface rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)] sm:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-black text-white">
+              <h2 className="font-display text-lg font-black text-[var(--text-primary)]">
                 Tabla de Posiciones ({meta.name})
               </h2>
               <PatternBadge pattern="Strategy" />
             </div>
-            <p className="mt-1 text-xs text-slate-400 tabular-nums">
+            <p className="mt-1 font-mono text-xs text-[var(--text-secondary)] tabular-nums">
               Reglas v{tournament.rules.version}:{" "}
               <strong style={{ color: accent }}>
                 {SCORING_DETAILS[tournament.rules.scoringStrategyKey].label}
@@ -115,7 +115,7 @@ export function StandingsTable({
                 setPreview(null);
                 setShowEditor((v) => !v);
               }}
-              className="no-print inline-flex items-center gap-2 rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3.5 py-2 text-xs font-bold text-cyan-200 hover:bg-cyan-500/25"
+              className="badge-open no-print inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition hover:opacity-90"
             >
               <Settings2 className="h-4 w-4" />
               {showEditor ? "Cerrar Editor Strategy" : "Cambiar Estrategia en Vivo"}
@@ -124,9 +124,9 @@ export function StandingsTable({
         </div>
 
         {showEditor && role === "ORGANIZER" && (
-          <div className="no-print mb-6 space-y-4 rounded-xl border border-cyan-500/30 bg-[#090D16] p-4">
+          <div className="no-print mb-6 space-y-4 rounded-xl border border-[var(--accent-esports)]/35 bg-[var(--bg-elevated)] p-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-cyan-300">
+              <h3 className="font-display text-xs font-extrabold uppercase tracking-wider text-[var(--accent-esports)]">
                 Cambio Dinámico de Estrategia (Vista Previa + Rollback)
               </h3>
               <PatternBadge pattern="Strategy" />
@@ -134,7 +134,7 @@ export function StandingsTable({
 
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <label className="block text-xs font-bold text-slate-300">
+                <label className="block text-xs font-bold text-[var(--text-secondary)]">
                   Estrategia de Puntuación Compatible
                 </label>
                 <select
@@ -143,7 +143,7 @@ export function StandingsTable({
                     setDraftScoring(e.target.value as ScoringStrategyKey);
                     setPreview(null);
                   }}
-                  className="min-h-10 w-full rounded-lg border border-white/15 bg-[#0F1623] px-3 text-xs font-semibold text-white"
+                  className="min-h-10 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-primary)]"
                 >
                   {meta.allowedScoringKeys.map((k) => (
                     <option key={k} value={k}>
@@ -152,7 +152,7 @@ export function StandingsTable({
                   ))}
                 </select>
 
-                <label className="block pt-2 text-xs font-bold text-slate-300">
+                <label className="block pt-2 text-xs font-bold text-[var(--text-secondary)]">
                   Justificación del Cambio *
                 </label>
                 <input
@@ -160,12 +160,12 @@ export function StandingsTable({
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="Ej. Ajuste reglamentario aprobado por comité"
-                  className="min-h-10 w-full rounded-lg border border-white/15 bg-[#0F1623] px-3 text-xs text-white"
+                  className="min-h-10 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-primary)]"
                 />
               </div>
 
               <div className="space-y-2">
-                <span className="block text-xs font-bold text-slate-300">
+                <span className="block text-xs font-bold text-[var(--text-secondary)]">
                   Cadena de Desempate
                 </span>
                 <div className="space-y-1.5">
@@ -177,27 +177,27 @@ export function StandingsTable({
                     return (
                       <div
                         key={k}
-                        className="flex items-center justify-between rounded-lg border border-white/10 bg-[#0F1623] px-2.5 py-1.5 text-xs"
+                        className="flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs"
                       >
-                        <label className="flex cursor-pointer items-center gap-2 text-slate-200">
+                        <label className="flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
                           <input
                             type="checkbox"
                             checked={active}
                             onChange={() => toggleTb(k)}
-                            className="accent-emerald-500"
+                            className="accent-[#10B981]"
                           />
                           <span>{TIEBREAK_LABELS[k]}</span>
                         </label>
                         {active && (
                           <div className="flex items-center gap-1">
-                            <span className="mr-1 text-[10px] font-bold text-emerald-400 tabular-nums">
+                            <span className="mr-1 font-mono text-[10px] font-bold text-[var(--accent-live)] tabular-nums">
                               #{idx + 1}
                             </span>
                             <button
                               type="button"
                               disabled={idx === 0}
                               onClick={() => moveTb(idx, -1)}
-                              className="rounded border border-white/10 p-0.5 text-slate-300 disabled:opacity-30"
+                              className="rounded border border-[var(--border-subtle)] p-0.5 text-[var(--text-secondary)] disabled:opacity-30"
                             >
                               <ArrowUp className="h-3 w-3" />
                             </button>
@@ -205,7 +205,7 @@ export function StandingsTable({
                               type="button"
                               disabled={idx === draftTieBreak.length - 1}
                               onClick={() => moveTb(idx, 1)}
-                              className="rounded border border-white/10 p-0.5 text-slate-300 disabled:opacity-30"
+                              className="rounded border border-[var(--border-subtle)] p-0.5 text-[var(--text-secondary)] disabled:opacity-30"
                             >
                               <ArrowDown className="h-3 w-3" />
                             </button>
@@ -222,7 +222,7 @@ export function StandingsTable({
               <button
                 type="button"
                 onClick={() => setPreview(onPreviewRules(draftScoring, draftTieBreak))}
-                className="rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-4 py-2 text-xs font-bold text-cyan-200"
+                className="badge-open rounded-lg border px-4 py-2 text-xs font-bold"
               >
                 Vista Previa de Impacto
               </button>
@@ -237,29 +237,29 @@ export function StandingsTable({
                   setShowEditor(false);
                   setPreview(null);
                 }}
-                className="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-extrabold text-slate-950"
+                className="rounded-lg bg-[#FF6B2C] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#EA580C]"
               >
                 Aplicar y Recalcular Posiciones
               </button>
             </div>
 
             {preview && (
-              <div className="rounded-lg border border-white/10 bg-[#0F1623] p-3 text-xs tabular-nums">
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-xs tabular-nums">
                 {preview.altersStartedKnockout && (
-                  <p className="mb-2 flex items-center gap-1.5 font-bold text-rose-300">
+                  <p className="badge-match-live mb-2 flex items-center gap-1.5 rounded border p-2 font-bold">
                     <AlertTriangle className="h-4 w-4" />
                     Alerta: este cambio altera los clasificados de una eliminatoria ya
                     iniciada y será rechazado.
                   </p>
                 )}
-                <p className="mb-2 font-bold text-slate-300">
+                <p className="mb-2 font-bold text-[var(--text-secondary)]">
                   Vista previa de orden propuesto:
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {preview.proposedStandings.map((s) => (
                     <span
                       key={s.participantId}
-                      className="rounded-md border border-white/10 bg-[#090D16] px-2.5 py-1 text-slate-200"
+                      className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 font-mono text-[var(--text-primary)]"
                     >
                       #{s.position} {s.participantName} ({s.points} pts)
                     </span>
@@ -294,7 +294,7 @@ export function StandingsTable({
                 );
                 return (
                   <tr key={row.participantId}>
-                    <td data-label="Pos" className="font-black text-white">
+                    <td data-label="Pos" className="font-mono font-black text-[var(--text-primary)]">
                       {row.position}
                       {row.isTied ? " =" : ""}
                     </td>
@@ -306,7 +306,9 @@ export function StandingsTable({
                             primaryColor={team.primaryColor}
                             secondaryColor={team.secondaryColor}
                             crestStyle={team.crestStyle}
-                            size={26}
+                            crestIcon={team.crestIcon}
+                            customLogoUrl={team.customLogoUrl}
+                            size={28}
                           />
                         )}
                         <span>{row.participantName}</span>

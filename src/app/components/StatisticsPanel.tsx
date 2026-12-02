@@ -8,9 +8,9 @@ import type {
   TeamStatistics,
 } from "@/domain/strategy/statistics/IStatisticsStrategy";
 import type { SerializedTournament } from "@/infrastructure/repositories/InMemoryTournamentRepository";
-import { DISCIPLINE_ACCENT_HEX } from "@/components/branding/DisciplineLogo";
+import { DISCIPLINE_ACCENT_HEX } from "@/components/BrandLogos";
 import { PatternBadge } from "@/components/branding/PatternBadge";
-import { TeamCrest } from "@/components/branding/TeamCrest";
+import { TeamCrest } from "@/components/TeamCrest";
 
 interface StatisticsPanelProps {
   tournament: SerializedTournament;
@@ -38,11 +38,11 @@ export function StatisticsPanel({
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      <section className="rounded-2xl border border-white/10 bg-[#0F1623] p-5 sm:p-6">
+      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)] sm:p-6">
         <div className="mb-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <BarChart3 className="h-4 w-4" style={{ color: accent }} />
-            <h3 className="text-base font-black text-white">
+            <h3 className="font-display text-base font-black text-[var(--text-primary)]">
               Rendimiento Colectivo ({meta.name})
             </h3>
           </div>
@@ -51,7 +51,7 @@ export function StatisticsPanel({
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs tabular-nums">
             <thead>
-              <tr className="border-b border-white/10 text-slate-400 uppercase">
+              <tr className="border-b border-[var(--border-subtle)] font-mono text-[11px] uppercase text-[var(--text-secondary)]">
                 <th className="py-2 pr-3">Equipo / Roster</th>
                 <th className="py-2 pr-3">PJ</th>
                 <th className="py-2 pr-3">% Vic.</th>
@@ -70,8 +70,8 @@ export function StatisticsPanel({
                   (p) => p.id === t.participantId
                 );
                 return (
-                  <tr key={t.participantId} className="border-b border-white/5 text-slate-200">
-                    <td className="py-2.5 pr-3 font-bold text-white">
+                  <tr key={t.participantId} className="border-b border-[var(--border-subtle)]/70 text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]">
+                    <td className="py-2.5 pr-3 font-bold text-[var(--text-primary)]">
                       <div className="flex items-center gap-2">
                         {team && (
                           <TeamCrest
@@ -79,31 +79,33 @@ export function StatisticsPanel({
                             primaryColor={team.primaryColor}
                             secondaryColor={team.secondaryColor}
                             crestStyle={team.crestStyle}
-                            size={22}
+                            crestIcon={team.crestIcon}
+                            customLogoUrl={team.customLogoUrl}
+                            size={24}
                           />
                         )}
                         <span>{t.participantName}</span>
                       </div>
                     </td>
-                    <td className="py-2.5 pr-3">{t.played}</td>
-                    <td className="py-2.5 pr-3">
+                    <td className="py-2.5 pr-3 font-mono">{t.played}</td>
+                    <td className="py-2.5 pr-3 font-mono">
                       {t.winPercentage === null ? "N/D" : `${t.winPercentage}%`}
                     </td>
                     {isEsports || isSets ? (
-                      <td className="py-2.5 pr-3">
+                      <td className="py-2.5 pr-3 font-mono">
                         {t.mapsWon === null ? "N/D" : `${t.mapsWon} - ${t.mapsLost}`}
                       </td>
                     ) : (
-                      <td className="py-2.5 pr-3">
+                      <td className="py-2.5 pr-3 font-mono">
                         {t.cleanSheets === null ? "N/D" : t.cleanSheets}
                       </td>
                     )}
                     {meta.isTacticalShooter && (
-                      <td className="py-2.5 pr-3">
+                      <td className="py-2.5 pr-3 font-mono">
                         {t.roundsWon === null ? "N/D" : `${t.roundsWon} - ${t.roundsLost}`}
                       </td>
                     )}
-                    <td className="py-2.5 font-semibold" style={{ color: accent }}>
+                    <td className="py-2.5 font-mono font-semibold" style={{ color: accent }}>
                       {t.difference}
                     </td>
                   </tr>
@@ -114,11 +116,11 @@ export function StatisticsPanel({
         </div>
       </section>
 
-      <section className="rounded-2xl border border-white/10 bg-[#0F1623] p-5 sm:p-6">
+      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)] sm:p-6">
         <div className="mb-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Award className="h-4 w-4 text-cyan-300" />
-            <h3 className="text-base font-black text-white">
+            <Award className="h-4 w-4 text-[var(--accent-esports)]" />
+            <h3 className="font-display text-base font-black text-[var(--text-primary)]">
               {isEsports
                 ? "Ranking Individual Esports (K / D / A & KDA)"
                 : isBasketball
@@ -133,7 +135,7 @@ export function StatisticsPanel({
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs tabular-nums">
             <thead>
-              <tr className="border-b border-white/10 text-slate-400 uppercase">
+              <tr className="border-b border-[var(--border-subtle)] font-mono text-[11px] uppercase text-[var(--text-secondary)]">
                 <th className="py-2 pr-3">Jugador</th>
                 <th className="py-2 pr-3">Equipo</th>
                 {isEsports ? (
@@ -167,42 +169,42 @@ export function StatisticsPanel({
             </thead>
             <tbody>
               {sortedPlayers.map((p) => (
-                <tr key={p.playerId} className="border-b border-white/5 text-slate-200">
-                  <td className="py-2.5 pr-3 font-bold text-white">{p.playerName}</td>
-                  <td className="py-2.5 pr-3 text-slate-400">{p.participantName}</td>
+                <tr key={p.playerId} className="border-b border-[var(--border-subtle)]/70 text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]">
+                  <td className="py-2.5 pr-3 font-bold text-[var(--text-primary)]">{p.playerName}</td>
+                  <td className="py-2.5 pr-3 text-[var(--text-secondary)]">{p.participantName}</td>
                   {isEsports ? (
                     <>
-                      <td className="py-2.5 pr-3">{p.kills ?? "N/D"}</td>
-                      <td className="py-2.5 pr-3">{p.deaths ?? "N/D"}</td>
-                      <td className="py-2.5 pr-3">{p.assists ?? "N/D"}</td>
-                      <td className="py-2.5 font-black text-cyan-300">
+                      <td className="py-2.5 pr-3 font-mono">{p.kills ?? "N/D"}</td>
+                      <td className="py-2.5 pr-3 font-mono">{p.deaths ?? "N/D"}</td>
+                      <td className="py-2.5 pr-3 font-mono">{p.assists ?? "N/D"}</td>
+                      <td className="py-2.5 font-mono font-black text-[var(--accent-esports)]">
                         {p.kda === null ? "N/D" : p.kda.toFixed(2)}
                       </td>
                     </>
                   ) : isBasketball ? (
                     <>
-                      <td className="py-2.5 pr-3 font-bold text-emerald-300">
+                      <td className="py-2.5 pr-3 font-mono font-bold text-[var(--accent-live)]">
                         {p.pointsScored ?? "N/D"}
                       </td>
-                      <td className="py-2.5 pr-3">{p.rebounds ?? "N/D"}</td>
-                      <td className="py-2.5 pr-3">{p.assists ?? "N/D"}</td>
-                      <td className="py-2.5">{p.fouls ?? "N/D"}</td>
+                      <td className="py-2.5 pr-3 font-mono">{p.rebounds ?? "N/D"}</td>
+                      <td className="py-2.5 pr-3 font-mono">{p.assists ?? "N/D"}</td>
+                      <td className="py-2.5 font-mono">{p.fouls ?? "N/D"}</td>
                     </>
                   ) : isSets ? (
                     <>
-                      <td className="py-2.5 pr-3 font-bold text-emerald-300">
+                      <td className="py-2.5 pr-3 font-mono font-bold text-[var(--accent-live)]">
                         {p.aces ?? "N/D"}
                       </td>
-                      <td className="py-2.5 pr-3">{p.blocks ?? "N/D"}</td>
-                      <td className="py-2.5">{p.fouls ?? "N/D"}</td>
+                      <td className="py-2.5 pr-3 font-mono">{p.blocks ?? "N/D"}</td>
+                      <td className="py-2.5 font-mono">{p.fouls ?? "N/D"}</td>
                     </>
                   ) : (
                     <>
-                      <td className="py-2.5 pr-3 font-bold text-emerald-300">
+                      <td className="py-2.5 pr-3 font-mono font-bold text-[var(--accent-live)]">
                         {p.goals ?? "N/D"}
                       </td>
-                      <td className="py-2.5 pr-3">{p.assists ?? "N/D"}</td>
-                      <td className="py-2.5">
+                      <td className="py-2.5 pr-3 font-mono">{p.assists ?? "N/D"}</td>
+                      <td className="py-2.5 font-mono">
                         {p.yellowCards === null && p.redCards === null
                           ? "N/D"
                           : `${p.yellowCards ?? 0}A / ${p.redCards ?? 0}R`}

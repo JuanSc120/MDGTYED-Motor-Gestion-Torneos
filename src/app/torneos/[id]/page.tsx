@@ -55,9 +55,11 @@ import type { SerializedTournament } from "@/infrastructure/repositories/InMemor
 import {
   DISCIPLINE_ACCENT_HEX,
   DisciplineLogo,
-} from "@/components/branding/DisciplineLogo";
+  TournamentEmblem,
+} from "@/components/BrandLogos";
+import { DisciplineBackdrop } from "@/components/DisciplineBackdrop";
 import { PatternBadge } from "@/components/branding/PatternBadge";
-import { TeamCrest } from "@/components/branding/TeamCrest";
+import { TeamCrest } from "@/components/TeamCrest";
 import { BracketView } from "@/app/components/BracketView";
 import { MatchControlPanel } from "@/app/components/MatchControlPanel";
 import { Navbar } from "@/app/components/Navbar";
@@ -292,10 +294,10 @@ export default function TournamentDetailPage() {
 
   if (!container) {
     return (
-      <div className="min-h-screen bg-[#090D16] text-slate-100">
+      <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)]">
         <Navbar role={role} onRoleChange={setRole} />
         <main className="mx-auto max-w-7xl px-4 py-8">
-          <div className="h-64 animate-pulse rounded-2xl border border-white/10 bg-[#0F1623]" />
+          <div className="h-64 animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]" />
         </main>
       </div>
     );
@@ -303,16 +305,16 @@ export default function TournamentDetailPage() {
 
   if (!serialized || !domainTournament) {
     return (
-      <div className="min-h-screen bg-[#090D16] text-slate-100">
+      <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)]">
         <Navbar role={role} onRoleChange={setRole} />
         <main className="mx-auto max-w-4xl space-y-4 px-4 py-12 text-center">
-          <h1 className="text-2xl font-black text-white">Torneo no encontrado</h1>
-          <p className="text-sm text-slate-400">
+          <h1 className="font-display text-2xl font-black text-[var(--text-primary)]">Torneo no encontrado</h1>
+          <p className="text-sm text-[var(--text-secondary)]">
             No existe un torneo registrado con el identificador <code>{tournamentId}</code>.
           </p>
           <Link
             href="/"
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-extrabold text-slate-950"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#FF6B2C] px-4 py-2 text-xs font-extrabold text-white"
           >
             <ArrowLeft className="h-4 w-4" />
             Volver al Dashboard
@@ -324,21 +326,21 @@ export default function TournamentDetailPage() {
 
   if (viewComputed.restricted) {
     return (
-      <div className="min-h-screen bg-[#090D16] text-slate-100">
+      <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)]">
         <Navbar role={role} onRoleChange={setRole} />
         <main className="mx-auto max-w-4xl space-y-4 px-4 py-12">
-          <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-8 text-center">
-            <Lock className="mx-auto h-10 w-10 text-rose-400" />
-            <h1 className="mt-3 text-xl font-black text-white">
+          <div className="badge-match-live rounded-2xl border p-8 text-center">
+            <Lock className="mx-auto h-10 w-10" />
+            <h1 className="mt-3 font-display text-xl font-black">
               Torneo Privado — Acceso Restringido
             </h1>
-            <p className="mt-1 text-sm text-rose-200/80">
+            <p className="mt-1 text-sm opacity-90">
               Este torneo aún no ha sido publicado para espectadores. Cambia tu rol o
               solicita al Organizador habilitar su publicación.
             </p>
             <Link
               href="/"
-              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-slate-800 px-4 py-2 text-xs font-bold text-white"
+              className="mt-5 inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 text-xs font-bold text-[var(--text-primary)]"
             >
               <ArrowLeft className="h-4 w-4" />
               Volver al Dashboard
@@ -573,14 +575,14 @@ export default function TournamentDetailPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#090D16] text-slate-100">
+    <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)] transition-colors duration-200">
       <Navbar role={role} onRoleChange={setRole} />
 
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
         <div className="no-print flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-400 hover:text-white"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Volver al Dashboard
@@ -592,36 +594,36 @@ export default function TournamentDetailPage() {
               type="button"
               onClick={() => setShowExportMenu((v) => !v)}
               aria-expanded={showExportMenu}
-              className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-white/15 bg-[#0F1623] px-3.5 py-1.5 text-xs font-bold text-slate-200 hover:border-white/30"
+              className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-bold text-[var(--text-primary)] shadow-[var(--shadow-card)] hover:border-[var(--border-strong)]"
             >
-              <Download className="h-3.5 w-3.5 text-cyan-300" />
+              <Download className="h-3.5 w-3.5 text-[var(--accent-esports)]" />
               Exportar
             </button>
 
             {showExportMenu && (
-              <div className="absolute right-0 z-20 mt-2 w-60 rounded-xl border border-white/15 bg-[#0F1623] p-1.5 shadow-2xl">
+              <div className="absolute right-0 z-20 mt-2 w-60 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5 shadow-2xl">
                 <button
                   type="button"
                   onClick={handleExportCsv}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-200 hover:bg-white/10"
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
                 >
-                  <FileSpreadsheet className="h-4 w-4 text-emerald-400" />
+                  <FileSpreadsheet className="h-4 w-4 text-[var(--accent-live)]" />
                   Tabla de Posiciones (CSV)
                 </button>
                 <button
                   type="button"
                   onClick={handleExportJson}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-200 hover:bg-white/10"
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
                 >
-                  <FileJson className="h-4 w-4 text-cyan-400" />
+                  <FileJson className="h-4 w-4 text-[var(--accent-esports)]" />
                   Respaldo del Torneo (JSON)
                 </button>
                 <button
                   type="button"
                   onClick={handlePrintPdf}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-200 hover:bg-white/10"
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
                 >
-                  <Printer className="h-4 w-4 text-amber-400" />
+                  <Printer className="h-4 w-4 text-amber-500" />
                   Vista Imprimible / PDF
                 </button>
               </div>
@@ -631,8 +633,8 @@ export default function TournamentDetailPage() {
 
         {/* RBAC Informational Banners */}
         {role === "SPECTATOR" && (
-          <div className="no-print flex items-center gap-3 rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-xs text-sky-200">
-            <Eye className="h-4 w-4 shrink-0 text-sky-400" />
+          <div className="badge-open no-print flex items-center gap-3 rounded-xl border px-4 py-3 text-xs">
+            <Eye className="h-4 w-4 shrink-0" />
             <span>
               <strong>Modo Espectador / Participante (Solo Lectura):</strong> puedes consultar
               brackets, posiciones, estadísticas, rosters y exportar tablas oficiales.
@@ -640,8 +642,8 @@ export default function TournamentDetailPage() {
           </div>
         )}
         {role === "REFEREE" && (
-          <div className="no-print flex items-center gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-            <ShieldAlert className="h-4 w-4 shrink-0 text-amber-400" />
+          <div className="badge-paused no-print flex items-center gap-3 rounded-xl border px-4 py-3 text-xs">
+            <ShieldAlert className="h-4 w-4 shrink-0" />
             <span>
               <strong>Modo Planillero / Árbitro:</strong> puedes abrir encuentros y registrar
               estados, marcadores y eventos. La configuración estructural y cierre pertenecen al
@@ -650,426 +652,444 @@ export default function TournamentDetailPage() {
           </div>
         )}
 
-        {/* Tournament Broadcast Hero Header */}
-        <section className="print-surface relative overflow-hidden rounded-2xl border border-white/10 bg-[#0F1623] p-5 sm:p-6">
-          <div
-            className="absolute inset-x-0 top-0 h-1"
-            style={{ backgroundColor: accent }}
-          />
-          <div
-            className="pointer-events-none absolute -right-20 -top-20 h-60 w-60 rounded-full opacity-15 blur-3xl"
-            style={{ background: `radial-gradient(circle, ${accent}, transparent 70%)` }}
-          />
+        {/* Tournament Broadcast Hero Banner with Real Action Photography */}
+        <section className="print-surface overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]">
+          {/* Panoramic Action Hero Image Header */}
+          <div className="relative overflow-hidden border-b border-[var(--border-subtle)] px-5 py-7 sm:px-7 sm:py-9">
+            <DisciplineBackdrop
+              disciplineId={serialized.disciplineId}
+              priority
+              overlayClassName="bg-gradient-to-t from-black/92 via-black/65 to-black/35"
+            />
+            <div
+              className="absolute inset-x-0 top-0 z-10 h-1"
+              style={{ backgroundColor: accent }}
+            />
 
-          <div className="relative flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
-            <div className="flex items-start gap-4">
-              <DisciplineLogo disciplineId={serialized.disciplineId} size={60} />
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className="text-xs font-black uppercase tracking-wider"
-                    style={{ color: accent }}
-                  >
-                    {meta.name}
-                  </span>
-                  <span
-                    className={`rounded-full border px-3 py-0.5 text-xs font-extrabold ${statusBadge.className}`}
-                  >
-                    {statusBadge.label}
-                  </span>
-                  <PatternBadge pattern="State" />
-                  <span className="rounded border border-white/10 bg-[#090D16] px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-400 tabular-nums">
-                    v{serialized.version}
-                  </span>
+            <div className="relative z-10 flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+              <div className="flex items-start gap-4">
+                <div className="relative shrink-0">
+                  <TournamentEmblem
+                    disciplineId={serialized.disciplineId}
+                    tournamentId={serialized.id}
+                    size={64}
+                  />
+                  <div className="absolute -bottom-1.5 -right-1.5 rounded-lg border border-white/20 bg-[#0B0E14] p-0.5 shadow-lg">
+                    <DisciplineLogo disciplineId={serialized.disciplineId} size={26} />
+                  </div>
                 </div>
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded bg-black/60 px-2 py-0.5 font-mono text-xs font-black uppercase tracking-wider text-white backdrop-blur-xs">
+                      {meta.name}
+                    </span>
+                    <span
+                      className={`rounded-full border px-3 py-0.5 text-xs font-extrabold ${
+                        serialized.state === "IN_PROGRESS"
+                          ? "border-emerald-400/50 bg-emerald-950/85 text-emerald-200"
+                          : "border-white/25 bg-black/75 text-white"
+                      }`}
+                    >
+                      {statusBadge.label}
+                    </span>
+                    <PatternBadge pattern="State" />
+                    <span className="rounded border border-white/20 bg-black/65 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-200 tabular-nums">
+                      v{serialized.version}
+                    </span>
+                  </div>
 
-                <h1 className="text-2xl font-black text-white sm:text-3xl">
-                  {serialized.name}
-                </h1>
-                <p className="text-xs text-slate-400 tabular-nums">
-                  Org: <strong className="text-slate-200">{serialized.organizer}</strong> ·{" "}
-                  {TOURNAMENT_FORMAT_LABELS[serialized.format]} ·{" "}
-                  {SERIES_FORMAT_LABELS[serialized.seriesFormat]} ·{" "}
-                  {serialized.participants.length}/{serialized.capacity.max} inscritos
-                  {serialized.disciplineConfig?.mapPool &&
-                    serialized.disciplineConfig.mapPool.length > 0 &&
-                    ` · Map Pool: ${serialized.disciplineConfig.mapPool.join(", ")}`}
-                </p>
+                  <h1 className="font-display text-2xl font-black text-white drop-shadow-sm sm:text-4xl">
+                    {serialized.name}
+                  </h1>
+                  <p className="text-xs text-slate-200 tabular-nums">
+                    Org: <strong className="text-white">{serialized.organizer}</strong> ·{" "}
+                    {TOURNAMENT_FORMAT_LABELS[serialized.format]} ·{" "}
+                    {SERIES_FORMAT_LABELS[serialized.seriesFormat]} ·{" "}
+                    {serialized.participants.length}/{serialized.capacity.max} inscritos
+                    {serialized.disciplineConfig?.mapPool &&
+                      serialized.disciplineConfig.mapPool.length > 0 &&
+                      ` · Map Pool: ${serialized.disciplineConfig.mapPool.join(", ")}`}
+                  </p>
+                </div>
               </div>
-            </div>
 
-            {role === "ORGANIZER" && (
-              <div className="no-print flex flex-wrap gap-2">
-                {serialized.state === "DRAFT" && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      runAction(
-                        () => container.tournamentService.openRegistration(serialized.id, actor, role),
-                        "Inscripciones abiertas."
-                      )
-                    }
-                    className="min-h-10 rounded-xl bg-emerald-500 px-4 text-xs font-extrabold text-slate-950"
-                  >
-                    Abrir Inscripciones
-                  </button>
-                )}
-
-                {serialized.state === "REGISTRATION_OPEN" && !serialized.registrationClosed && (
-                  <>
+              {role === "ORGANIZER" && (
+                <div className="no-print flex flex-wrap gap-2">
+                  {serialized.state === "DRAFT" && (
                     <button
                       type="button"
                       onClick={() =>
                         runAction(
-                          () =>
-                            container.tournamentService.closeAndGenerateFixture(
-                              serialized.id,
-                              actor,
-                              role
-                            ),
-                          "Inscripciones cerradas y fixture generado."
+                          () => container.tournamentService.openRegistration(serialized.id, actor, role),
+                          "Inscripciones abiertas."
                         )
                       }
-                      className="min-h-10 rounded-xl bg-emerald-500 px-4 text-xs font-extrabold text-slate-950"
+                      className="min-h-10 rounded-xl bg-[#FF6B2C] px-4 text-xs font-extrabold text-white shadow-lg hover:bg-[#EA580C]"
                     >
-                      Cerrar Inscripciones y Generar Fixture
+                      Abrir Inscripciones
                     </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        runAction(
-                          () =>
-                            container.tournamentService.closeRegistration(
-                              serialized.id,
-                              actor,
-                              role
-                            ),
-                          "Inscripciones cerradas."
-                        )
-                      }
-                      className="min-h-10 rounded-xl border border-white/15 bg-[#090D16] px-3.5 text-xs font-bold text-slate-200"
-                    >
-                      Solo Cerrar
-                    </button>
-                  </>
-                )}
+                  )}
 
-                {serialized.state === "REGISTRATION_OPEN" && serialized.registrationClosed && (
-                  <>
-                    {serialized.matches.length === 0 && (
+                  {serialized.state === "REGISTRATION_OPEN" && !serialized.registrationClosed && (
+                    <>
                       <button
                         type="button"
                         onClick={() =>
                           runAction(
                             () =>
-                              container.tournamentService.reopenRegistration(
+                              container.tournamentService.closeAndGenerateFixture(
                                 serialized.id,
                                 actor,
                                 role
                               ),
-                            "Inscripciones reabiertas."
+                            "Inscripciones cerradas y fixture generado."
                           )
                         }
-                        className="min-h-10 rounded-xl border border-white/15 bg-[#090D16] px-3.5 text-xs font-bold text-slate-200"
+                        className="min-h-10 rounded-xl bg-[#FF6B2C] px-4 text-xs font-extrabold text-white shadow-lg hover:bg-[#EA580C]"
                       >
-                        Reabrir Inscripciones
+                        Cerrar Inscripciones y Generar Fixture
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        runAction(
-                          () =>
-                            container.tournamentService.generateFixture(
-                              serialized.id,
-                              actor,
-                              role
-                            ),
-                          "Fixture generado correctamente."
-                        )
-                      }
-                      className="min-h-10 rounded-xl bg-cyan-400 px-4 text-xs font-extrabold text-slate-950"
-                    >
-                      {serialized.matches.length > 0 ? "Regenerar Fixture" : "Generar Fixture"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        runAction(
-                          () =>
-                            container.tournamentService.startTournament(
-                              serialized.id,
-                              actor,
-                              role
-                            ),
-                          "Torneo iniciado oficialmente."
-                        )
-                      }
-                      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-emerald-500 px-4 text-xs font-extrabold text-slate-950"
-                    >
-                      <Play className="h-3.5 w-3.5" />
-                      Iniciar Torneo
-                    </button>
-                  </>
-                )}
-
-                {serialized.state === "IN_PROGRESS" && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        runAction(
-                          () =>
-                            container.tournamentService.pauseTournament(
-                              serialized.id,
-                              actor,
-                              role,
-                              "Pausa operativa desde panel"
-                            ),
-                          "Torneo pausado."
-                        )
-                      }
-                      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-amber-500 px-4 text-xs font-extrabold text-slate-950"
-                    >
-                      <Pause className="h-3.5 w-3.5" />
-                      Pausar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        runAction(
-                          () =>
-                            container.tournamentService.finalizeTournament(
-                              serialized.id,
-                              actor,
-                              role
-                            ),
-                          "Torneo finalizado y sellado oficialmente."
-                        )
-                      }
-                      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-purple-500 px-4 text-xs font-extrabold text-white"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      Finalizar Torneo
-                    </button>
-                  </>
-                )}
-
-                {serialized.state === "PAUSED" && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      runAction(
-                        () =>
-                          container.tournamentService.resumeTournament(
-                            serialized.id,
-                            actor,
-                            role
-                          ),
-                        "Torneo reanudado."
-                      )
-                    }
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-emerald-500 px-4 text-xs font-extrabold text-slate-950"
-                  >
-                    <Play className="h-3.5 w-3.5" />
-                    Reanudar
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    runAction(
-                      () =>
-                        container.tournamentService.setPublished(
-                          serialized.id,
-                          !serialized.isPublished,
-                          actor,
-                          role
-                        ),
-                      serialized.isPublished ? "Torneo ocultado del portal." : "Torneo publicado."
-                    )
-                  }
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-white/15 bg-[#090D16] px-3.5 text-xs font-bold text-slate-200"
-                >
-                  {serialized.isPublished ? (
-                    <>
-                      <EyeOff className="h-3.5 w-3.5" />
-                      Ocultar
-                    </>
-                  ) : (
-                    <>
-                      <Eye className="h-3.5 w-3.5" />
-                      Publicar
-                    </>
-                  )}
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Tournament Progress Bar & Lifecycle Stepper */}
-          <div className="mt-5 grid gap-4 border-t border-white/10 pt-4 lg:grid-cols-12 lg:items-center">
-            <div className="flex flex-wrap items-center gap-2 lg:col-span-6">
-              {lifecycleStages.map((st, idx) => (
-                <React.Fragment key={st.key}>
-                  <span
-                    className={`rounded-md border px-2.5 py-1 text-[11px] font-bold ${
-                      st.reached
-                        ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-200"
-                        : "border-white/10 bg-[#090D16] text-slate-500"
-                    }`}
-                  >
-                    {st.label}
-                  </span>
-                  {idx < lifecycleStages.length - 1 && (
-                    <span className="text-xs text-slate-600">/</span>
-                  )}
-                </React.Fragment>
-              ))}
-            </div>
-
-            <div className="space-y-1.5 lg:col-span-6">
-              <div className="flex items-center justify-between text-[11px] font-bold text-slate-300 tabular-nums">
-                <span>Progreso de Encuentros</span>
-                <span>
-                  {finishedCount}/{nonByeMatches.length} finalizados ({progressPct}%)
-                </span>
-              </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-[#090D16]">
-                <div
-                  className="h-full rounded-full transition-all duration-300"
-                  style={{ width: `${progressPct}%`, backgroundColor: accent }}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="no-print mt-4 flex items-start gap-2 rounded-xl border border-white/10 bg-[#090D16] px-3.5 py-2.5 text-xs text-slate-300">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-cyan-400" />
-            <span>{stateExplanation}</span>
-          </div>
-
-          {/* Quick Participant Registration (ORGANIZER + REGISTRATION_OPEN) */}
-          {role === "ORGANIZER" &&
-            serialized.state === "REGISTRATION_OPEN" &&
-            !serialized.registrationClosed && (
-              <div className="no-print mt-4 space-y-3 border-t border-white/10 pt-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-slate-300 tabular-nums">
-                    <Users className="h-4 w-4 text-emerald-400" />
-                    Inscripción de Participantes ({serialized.participants.length}/
-                    {serialized.capacity.max})
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      runAction(
-                        () =>
-                          container.participantService.seedDemoParticipants(
-                            serialized.id,
-                            actor,
-                            role
-                          ),
-                        "Participantes de prueba generados."
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-3 py-1.5 text-xs font-bold text-cyan-200"
-                  >
-                    <Sparkles className="h-3.5 w-3.5" />
-                    Generar participantes de prueba
-                  </button>
-                </div>
-
-                <form onSubmit={handleRegisterParticipant} className="grid gap-2.5 sm:grid-cols-12">
-                  <input
-                    type="text"
-                    required
-                    value={newTeamName}
-                    onChange={(e) => setNewTeamName(e.target.value)}
-                    placeholder="Nombre equipo / clan"
-                    className="min-h-10 rounded-lg border border-white/15 bg-[#090D16] px-3 text-xs text-white sm:col-span-3"
-                  />
-                  <input
-                    type="text"
-                    maxLength={4}
-                    value={newTeamTag}
-                    onChange={(e) => setNewTeamTag(e.target.value.toUpperCase())}
-                    placeholder="TAG"
-                    className="min-h-10 rounded-lg border border-white/15 bg-[#090D16] px-3 text-xs font-bold uppercase text-white sm:col-span-2"
-                  />
-                  <input
-                    type="color"
-                    aria-label="Color primario del escudo"
-                    value={newTeamColor}
-                    onChange={(e) => setNewTeamColor(e.target.value)}
-                    className="min-h-10 w-full cursor-pointer rounded-lg border border-white/15 bg-[#090D16] p-1 sm:col-span-1"
-                  />
-                  <input
-                    type="text"
-                    value={newTeamPlayers}
-                    onChange={(e) => setNewTeamPlayers(e.target.value)}
-                    placeholder="Jugadores separados por coma (opcional)"
-                    className="min-h-10 rounded-lg border border-white/15 bg-[#090D16] px-3 text-xs text-white sm:col-span-4"
-                  />
-                  <button
-                    type="submit"
-                    className="inline-flex min-h-10 items-center justify-center gap-1 rounded-lg bg-emerald-500 px-3 text-xs font-extrabold text-slate-950 sm:col-span-2"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Inscribir
-                  </button>
-                </form>
-
-                {serialized.participants.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {serialized.participants.map((p) => (
-                      <span
-                        key={p.id}
-                        className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-[#090D16] px-2.5 py-1 text-xs font-semibold text-slate-200"
+                      <button
+                        type="button"
+                        onClick={() =>
+                          runAction(
+                            () =>
+                              container.tournamentService.closeRegistration(
+                                serialized.id,
+                                actor,
+                                role
+                              ),
+                            "Inscripciones cerradas."
+                          )
+                        }
+                        className="min-h-10 rounded-xl border border-white/25 bg-black/65 px-3.5 text-xs font-bold text-white backdrop-blur-xs"
                       >
-                        <TeamCrest
-                          tag={p.tag ?? p.shortName}
-                          primaryColor={p.primaryColor}
-                          secondaryColor={p.secondaryColor}
-                          crestStyle={p.crestStyle}
-                          size={20}
-                        />
-                        {p.name} ({p.players.length})
+                        Solo Cerrar
+                      </button>
+                    </>
+                  )}
+
+                  {serialized.state === "REGISTRATION_OPEN" && serialized.registrationClosed && (
+                    <>
+                      {serialized.matches.length === 0 && (
                         <button
                           type="button"
                           onClick={() =>
                             runAction(
                               () =>
-                                container.participantService.removeParticipant(
+                                container.tournamentService.reopenRegistration(
                                   serialized.id,
-                                  p.id,
                                   actor,
                                   role
                                 ),
-                              `Participante ${p.name} retirado.`
+                              "Inscripciones reabiertas."
                             )
                           }
-                          aria-label={`Retirar ${p.name}`}
-                          className="text-slate-400 hover:text-rose-400"
+                          className="min-h-10 rounded-xl border border-white/25 bg-black/65 px-3.5 text-xs font-bold text-white backdrop-blur-xs"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          Reabrir Inscripciones
                         </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          runAction(
+                            () =>
+                              container.tournamentService.generateFixture(
+                                serialized.id,
+                                actor,
+                                role
+                              ),
+                            "Fixture generado correctamente."
+                          )
+                        }
+                        className="min-h-10 rounded-xl bg-[#0284C7] px-4 text-xs font-extrabold text-white shadow-lg"
+                      >
+                        {serialized.matches.length > 0 ? "Regenerar Fixture" : "Generar Fixture"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          runAction(
+                            () =>
+                              container.tournamentService.startTournament(
+                                serialized.id,
+                                actor,
+                                role
+                              ),
+                            "Torneo iniciado oficialmente."
+                          )
+                        }
+                        className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[#059669] px-4 text-xs font-extrabold text-white shadow-lg"
+                      >
+                        <Play className="h-3.5 w-3.5" />
+                        Iniciar Torneo
+                      </button>
+                    </>
+                  )}
+
+                  {serialized.state === "IN_PROGRESS" && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          runAction(
+                            () =>
+                              container.tournamentService.pauseTournament(
+                                serialized.id,
+                                actor,
+                                role,
+                                "Pausa operativa desde panel"
+                              ),
+                            "Torneo pausado."
+                          )
+                        }
+                        className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-amber-500 px-4 text-xs font-extrabold text-[#0B0E14]"
+                      >
+                        <Pause className="h-3.5 w-3.5" />
+                        Pausar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          runAction(
+                            () =>
+                              container.tournamentService.finalizeTournament(
+                                serialized.id,
+                                actor,
+                                role
+                              ),
+                            "Torneo finalizado y sellado oficialmente."
+                          )
+                        }
+                        className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[#FF6B2C] px-4 text-xs font-extrabold text-white shadow-lg hover:bg-[#EA580C]"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Finalizar Torneo
+                      </button>
+                    </>
+                  )}
+
+                  {serialized.state === "PAUSED" && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        runAction(
+                          () =>
+                            container.tournamentService.resumeTournament(
+                              serialized.id,
+                              actor,
+                              role
+                            ),
+                          "Torneo reanudado."
+                        )
+                      }
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[#059669] px-4 text-xs font-extrabold text-white shadow-lg"
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                      Reanudar
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      runAction(
+                        () =>
+                          container.tournamentService.setPublished(
+                            serialized.id,
+                            !serialized.isPublished,
+                            actor,
+                            role
+                          ),
+                        serialized.isPublished ? "Torneo ocultado del portal." : "Torneo publicado."
+                      )
+                    }
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-white/25 bg-black/65 px-3.5 text-xs font-bold text-white backdrop-blur-xs"
+                  >
+                    {serialized.isPublished ? (
+                      <>
+                        <EyeOff className="h-3.5 w-3.5" />
+                        Ocultar
+                      </>
+                    ) : (
+                      <>
+                        <Eye className="h-3.5 w-3.5" />
+                        Publicar
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="p-5 sm:p-6">
+            {/* Tournament Progress Bar & Lifecycle Stepper */}
+            <div className="grid gap-4 lg:grid-cols-12 lg:items-center">
+              <div className="flex flex-wrap items-center gap-2 lg:col-span-6">
+                {lifecycleStages.map((st, idx) => (
+                  <React.Fragment key={st.key}>
+                    <span
+                      className={`rounded-md border px-2.5 py-1 text-[11px] font-bold ${
+                        st.reached
+                          ? "badge-live"
+                          : "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)]"
+                      }`}
+                    >
+                      {st.label}
+                    </span>
+                    {idx < lifecycleStages.length - 1 && (
+                      <span className="text-xs text-[var(--text-muted)]">/</span>
+                    )}
+                  </React.Fragment>
+                ))}
               </div>
-            )}
+
+              <div className="space-y-1.5 lg:col-span-6">
+                <div className="flex items-center justify-between text-[11px] font-bold text-[var(--text-secondary)] tabular-nums">
+                  <span>Progreso de Encuentros</span>
+                  <span className="font-mono text-[var(--text-primary)]">
+                    {finishedCount}/{nonByeMatches.length} finalizados ({progressPct}%)
+                  </span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-muted)]">
+                  <div
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{ width: `${progressPct}%`, backgroundColor: accent }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="no-print mt-4 flex items-start gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-esports)]" />
+              <span>{stateExplanation}</span>
+            </div>
+
+            {/* Quick Participant Registration (ORGANIZER + REGISTRATION_OPEN) */}
+            {role === "ORGANIZER" &&
+              serialized.state === "REGISTRATION_OPEN" &&
+              !serialized.registrationClosed && (
+                <div className="no-print mt-4 space-y-3 border-t border-[var(--border-subtle)] pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--text-secondary)] tabular-nums">
+                      <Users className="h-4 w-4 text-[var(--accent-live)]" />
+                      Inscripción de Participantes ({serialized.participants.length}/
+                      {serialized.capacity.max})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        runAction(
+                          () =>
+                            container.participantService.seedDemoParticipants(
+                              serialized.id,
+                              actor,
+                              role
+                            ),
+                          "Participantes de prueba generados."
+                        )
+                      }
+                      className="badge-open inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      Generar participantes de prueba
+                    </button>
+                  </div>
+
+                  <form onSubmit={handleRegisterParticipant} className="grid gap-2.5 sm:grid-cols-12">
+                    <input
+                      type="text"
+                      required
+                      value={newTeamName}
+                      onChange={(e) => setNewTeamName(e.target.value)}
+                      placeholder="Nombre equipo / clan"
+                      className="min-h-10 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs text-[var(--text-primary)] sm:col-span-3"
+                    />
+                    <input
+                      type="text"
+                      maxLength={4}
+                      value={newTeamTag}
+                      onChange={(e) => setNewTeamTag(e.target.value.toUpperCase())}
+                      placeholder="SIGLA"
+                      className="min-h-10 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 font-mono text-xs font-bold uppercase text-[var(--text-primary)] sm:col-span-2"
+                    />
+                    <input
+                      type="color"
+                      aria-label="Color primario del escudo"
+                      value={newTeamColor}
+                      onChange={(e) => setNewTeamColor(e.target.value)}
+                      className="min-h-10 w-full cursor-pointer rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1 sm:col-span-1"
+                    />
+                    <input
+                      type="text"
+                      value={newTeamPlayers}
+                      onChange={(e) => setNewTeamPlayers(e.target.value)}
+                      placeholder="Jugadores separados por coma (opcional)"
+                      className="min-h-10 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-xs text-[var(--text-primary)] sm:col-span-4"
+                    />
+                    <button
+                      type="submit"
+                      className="inline-flex min-h-10 items-center justify-center gap-1 rounded-lg bg-[#FF6B2C] px-3 text-xs font-extrabold text-white hover:bg-[#EA580C] sm:col-span-2"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Inscribir
+                    </button>
+                  </form>
+
+                  {serialized.participants.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {serialized.participants.map((p) => (
+                        <span
+                          key={p.id}
+                          className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)]"
+                        >
+                          <TeamCrest
+                            tag={p.tag ?? p.shortName}
+                            primaryColor={p.primaryColor}
+                            secondaryColor={p.secondaryColor}
+                            crestStyle={p.crestStyle}
+                            crestIcon={p.crestIcon}
+                            customLogoUrl={p.customLogoUrl}
+                            size={22}
+                          />
+                          {p.name} ({p.players.length})
+                          <button
+                            type="button"
+                            onClick={() =>
+                              runAction(
+                                () =>
+                                  container.participantService.removeParticipant(
+                                    serialized.id,
+                                    p.id,
+                                    actor,
+                                    role
+                                  ),
+                                `Participante ${p.name} retirado.`
+                              )
+                            }
+                            aria-label={`Retirar ${p.name}`}
+                            className="text-[var(--text-secondary)] hover:text-rose-500"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+          </div>
         </section>
 
         {/* Champion & Podium Card (RF-17) */}
         {serialized.state === "FINALIZED" && podium.length > 0 && (
-          <section className="print-surface relative overflow-hidden rounded-2xl border border-amber-400/40 bg-gradient-to-br from-[#1B1726] via-[#0F1623] to-[#090D16] p-6">
+          <section className="print-surface relative overflow-hidden rounded-2xl border border-amber-500/40 bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-card)]">
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <Trophy className="h-6 w-6 text-amber-400" />
-                <h2 className="text-lg font-black uppercase tracking-wide text-amber-300">
+                <Trophy className="h-6 w-6 text-amber-500" />
+                <h2 className="font-display text-lg font-black uppercase tracking-wide text-amber-500">
                   Podio Oficial del Torneo
                 </h2>
               </div>
@@ -1082,8 +1102,8 @@ export default function TournamentDetailPage() {
                   key={spot.participant.id}
                   className={`flex items-center gap-4 rounded-xl border p-4 ${
                     spot.rank === 1
-                      ? "border-amber-400/50 bg-amber-500/10"
-                      : "border-white/10 bg-[#090D16]/80"
+                      ? "border-amber-500/50 bg-amber-500/10"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]"
                   }`}
                 >
                   <TeamCrest
@@ -1091,33 +1111,35 @@ export default function TournamentDetailPage() {
                     primaryColor={spot.participant.primaryColor}
                     secondaryColor={spot.participant.secondaryColor}
                     crestStyle={spot.participant.crestStyle}
+                    crestIcon={spot.participant.crestIcon}
+                    customLogoUrl={spot.participant.customLogoUrl}
                     size={spot.rank === 1 ? 56 : 44}
                   />
                   <div>
                     <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider">
                       {spot.rank === 1 ? (
-                        <Crown className="h-4 w-4 text-amber-400" />
+                        <Crown className="h-4 w-4 text-amber-500" />
                       ) : spot.rank === 2 ? (
-                        <Medal className="h-4 w-4 text-slate-300" />
+                        <Medal className="h-4 w-4 text-[var(--text-secondary)]" />
                       ) : (
                         <Award className="h-4 w-4 text-amber-600" />
                       )}
                       <span
                         className={
                           spot.rank === 1
-                            ? "text-amber-300"
+                            ? "text-amber-500"
                             : spot.rank === 2
-                              ? "text-slate-200"
-                              : "text-amber-500"
+                              ? "text-[var(--text-primary)]"
+                              : "text-amber-600"
                         }
                       >
                         {spot.rank}° Lugar
                       </span>
                     </div>
-                    <p className="mt-0.5 text-base font-black text-white">
+                    <p className="mt-0.5 font-display text-base font-black text-[var(--text-primary)]">
                       {spot.participant.name}
                     </p>
-                    <p className="text-xs text-slate-400 tabular-nums">{spot.summary}</p>
+                    <p className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">{spot.summary}</p>
                   </div>
                 </div>
               ))}
@@ -1128,7 +1150,7 @@ export default function TournamentDetailPage() {
         {errorMessage && (
           <div
             role="alert"
-            className="no-print rounded-xl border border-rose-500/40 bg-rose-500/15 px-4 py-3 text-xs font-semibold text-rose-200"
+            className="badge-match-live no-print rounded-xl border px-4 py-3 text-xs font-semibold"
           >
             {errorMessage}
           </div>
@@ -1136,7 +1158,7 @@ export default function TournamentDetailPage() {
         {statusMessage && (
           <div
             role="status"
-            className="no-print rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-3 text-xs font-semibold text-emerald-200"
+            className="badge-live no-print rounded-xl border px-4 py-3 text-xs font-semibold"
           >
             {statusMessage}
           </div>
@@ -1146,7 +1168,7 @@ export default function TournamentDetailPage() {
         <div
           role="tablist"
           aria-label="Secciones del torneo"
-          className="no-print flex flex-wrap gap-1.5 rounded-2xl border border-white/10 bg-[#0F1623] p-1.5"
+          className="no-print flex flex-wrap gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5 shadow-[var(--shadow-card)]"
         >
           {visibleTabs.map((tab) => {
             const Icon = tab.icon;
@@ -1160,8 +1182,8 @@ export default function TournamentDetailPage() {
                 onClick={() => setActiveTab(tab.id)}
                 className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
                   active
-                    ? "bg-white text-slate-950"
-                    : "text-slate-300 hover:bg-white/5 hover:text-white"
+                    ? "bg-[#FF6B2C] text-white"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 <Icon className="h-4 w-4" />
@@ -1200,8 +1222,8 @@ export default function TournamentDetailPage() {
                   onClick={() => setSelectedGroup("ALL")}
                   className={`rounded-lg border px-3 py-1.5 text-xs font-bold ${
                     selectedGroup === "ALL"
-                      ? "border-emerald-500 bg-emerald-500/20 text-emerald-300"
-                      : "border-white/10 bg-[#0F1623] text-slate-300"
+                      ? "badge-open"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
                   }`}
                 >
                   Tabla General
@@ -1213,8 +1235,8 @@ export default function TournamentDetailPage() {
                     onClick={() => setSelectedGroup(g)}
                     className={`rounded-lg border px-3 py-1.5 text-xs font-bold ${
                       selectedGroup === g
-                        ? "border-emerald-500 bg-emerald-500/20 text-emerald-300"
-                        : "border-white/10 bg-[#0F1623] text-slate-300"
+                        ? "badge-open"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
                     }`}
                   >
                     {g}
@@ -1267,12 +1289,12 @@ export default function TournamentDetailPage() {
 
         {activeTab === "rosters" && (
           <section className="grid gap-6 lg:grid-cols-12">
-            <div className="space-y-2 rounded-2xl border border-white/10 bg-[#0F1623] p-4 lg:col-span-4">
-              <h2 className="text-sm font-black uppercase tracking-wider text-slate-300">
+            <div className="space-y-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)] lg:col-span-4">
+              <h2 className="font-display text-sm font-black uppercase tracking-wider text-[var(--text-secondary)]">
                 Equipos Inscritos ({serialized.participants.length})
               </h2>
               {serialized.participants.length === 0 ? (
-                <p className="text-xs text-slate-500">Sin equipos inscritos.</p>
+                <p className="text-xs text-[var(--text-muted)]">Sin equipos inscritos.</p>
               ) : (
                 <div className="space-y-2">
                   {serialized.participants.map((team) => {
@@ -1287,8 +1309,8 @@ export default function TournamentDetailPage() {
                         }}
                         className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left transition ${
                           active
-                            ? "border-cyan-400/60 bg-white/10"
-                            : "border-white/10 bg-[#090D16] hover:border-white/25"
+                            ? "border-[var(--accent-esports)] bg-[var(--bg-elevated)]"
+                            : "border-[var(--border-subtle)] bg-[var(--bg-muted)] hover:border-[var(--border-strong)]"
                         }`}
                       >
                         <div className="flex items-center gap-3">
@@ -1297,12 +1319,14 @@ export default function TournamentDetailPage() {
                             primaryColor={team.primaryColor}
                             secondaryColor={team.secondaryColor}
                             crestStyle={team.crestStyle}
+                            crestIcon={team.crestIcon}
+                            customLogoUrl={team.customLogoUrl}
                             size={34}
                           />
                           <div>
-                            <p className="text-sm font-bold text-white">{team.name}</p>
-                            <p className="text-[11px] text-slate-400 tabular-nums">
-                              TAG: {team.tag ?? team.shortName} · {team.players.length} jugadores
+                            <p className="text-sm font-bold text-[var(--text-primary)]">{team.name}</p>
+                            <p className="font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
+                              {team.tag ?? team.shortName} · {team.players.length} jugadores
                             </p>
                           </div>
                         </div>
@@ -1313,24 +1337,26 @@ export default function TournamentDetailPage() {
               )}
             </div>
 
-            <div className="space-y-5 rounded-2xl border border-white/10 bg-[#0F1623] p-5 lg:col-span-8">
+            <div className="space-y-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)] lg:col-span-8">
               {selectedRosterTeam ? (
                 <>
-                  <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
+                  <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
                     <div className="flex items-center gap-3.5">
                       <TeamCrest
                         tag={selectedRosterTeam.tag ?? selectedRosterTeam.shortName}
                         primaryColor={selectedRosterTeam.primaryColor}
                         secondaryColor={selectedRosterTeam.secondaryColor}
                         crestStyle={selectedRosterTeam.crestStyle}
+                        crestIcon={selectedRosterTeam.crestIcon}
+                        customLogoUrl={selectedRosterTeam.customLogoUrl}
                         size={52}
                       />
                       <div>
-                        <h3 className="text-lg font-black text-white">
+                        <h3 className="font-display text-lg font-black text-[var(--text-primary)]">
                           {selectedRosterTeam.name}
                         </h3>
-                        <p className="text-xs text-slate-400 tabular-nums">
-                          TAG {selectedRosterTeam.tag ?? selectedRosterTeam.shortName} ·{" "}
+                        <p className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                          {selectedRosterTeam.tag ?? selectedRosterTeam.shortName} ·{" "}
                           {selectedRosterTeam.players.length} integrantes en plantilla
                         </p>
                       </div>
@@ -1339,7 +1365,7 @@ export default function TournamentDetailPage() {
 
                   <div className="space-y-2">
                     {selectedRosterTeam.players.length === 0 ? (
-                      <p className="text-xs text-slate-400">
+                      <p className="text-xs text-[var(--text-secondary)]">
                         Este equipo aún no tiene jugadores registrados.
                       </p>
                     ) : (
@@ -1347,14 +1373,14 @@ export default function TournamentDetailPage() {
                         {selectedRosterTeam.players.map((pl) => (
                           <div
                             key={pl.id}
-                            className="flex items-center justify-between rounded-xl border border-white/10 bg-[#090D16] px-3.5 py-2.5"
+                            className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2.5"
                           >
                             <div>
-                              <p className="text-sm font-bold text-white">
+                              <p className="text-sm font-bold text-[var(--text-primary)]">
                                 {pl.number !== undefined ? `#${pl.number} ` : ""}
                                 {pl.ign ?? pl.name}
                               </p>
-                              <p className="text-[11px] text-slate-400">
+                              <p className="text-[11px] text-[var(--text-secondary)]">
                                 {pl.ign && pl.name !== pl.ign ? `${pl.name} · ` : ""}
                                 {pl.position ?? "Sin rol asignado"}
                               </p>
@@ -1372,7 +1398,7 @@ export default function TournamentDetailPage() {
                                   setPlayerPosition(pl.position ?? "");
                                 }}
                                 aria-label={`Editar ${pl.name}`}
-                                className="rounded-lg border border-white/10 p-1.5 text-slate-300 hover:bg-white/10"
+                                className="rounded-lg border border-[var(--border-subtle)] p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]"
                               >
                                 <Edit3 className="h-3.5 w-3.5" />
                               </button>
@@ -1386,10 +1412,10 @@ export default function TournamentDetailPage() {
                   {role === "ORGANIZER" && serialized.state !== "FINALIZED" && (
                     <form
                       onSubmit={handleSaveRosterPlayer}
-                      className="space-y-3 rounded-xl border border-white/10 bg-[#090D16] p-4"
+                      className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-cyan-300">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--accent-esports)]">
                           <UserPlus className="h-4 w-4" />
                           {editingPlayerId ? "Editar Jugador" : "Agregar Jugador al Roster"}
                         </span>
@@ -1403,7 +1429,7 @@ export default function TournamentDetailPage() {
                               setPlayerNumber("");
                               setPlayerPosition("");
                             }}
-                            className="text-xs text-slate-400 underline"
+                            className="text-xs text-[var(--text-secondary)] underline"
                           >
                             Cancelar edición
                           </button>
@@ -1417,14 +1443,14 @@ export default function TournamentDetailPage() {
                           value={playerName}
                           onChange={(e) => setPlayerName(e.target.value)}
                           placeholder="Nombre completo *"
-                          className="min-h-10 rounded-lg border border-white/15 bg-[#0F1623] px-3 text-xs text-white sm:col-span-4"
+                          className="min-h-10 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-primary)] sm:col-span-4"
                         />
                         <input
                           type="text"
                           value={playerIgn}
                           onChange={(e) => setPlayerIgn(e.target.value)}
                           placeholder="Nickname / IGN"
-                          className="min-h-10 rounded-lg border border-white/15 bg-[#0F1623] px-3 text-xs text-white sm:col-span-3"
+                          className="min-h-10 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-primary)] sm:col-span-3"
                         />
                         <input
                           type="number"
@@ -1433,20 +1459,20 @@ export default function TournamentDetailPage() {
                           value={playerNumber}
                           onChange={(e) => setPlayerNumber(e.target.value)}
                           placeholder="Dorsal"
-                          className="min-h-10 rounded-lg border border-white/15 bg-[#0F1623] px-3 text-xs text-white tabular-nums sm:col-span-2"
+                          className="min-h-10 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 font-mono text-xs text-[var(--text-primary)] tabular-nums sm:col-span-2"
                         />
                         <input
                           type="text"
                           value={playerPosition}
                           onChange={(e) => setPlayerPosition(e.target.value)}
                           placeholder="Rol / Posición"
-                          className="min-h-10 rounded-lg border border-white/15 bg-[#0F1623] px-3 text-xs text-white sm:col-span-3"
+                          className="min-h-10 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-primary)] sm:col-span-3"
                         />
                       </div>
 
                       <button
                         type="submit"
-                        className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-emerald-500 px-4 text-xs font-extrabold text-slate-950"
+                        className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#FF6B2C] px-4 text-xs font-extrabold text-white hover:bg-[#EA580C]"
                       >
                         <Plus className="h-3.5 w-3.5" />
                         {editingPlayerId ? "Guardar Cambios" : "Agregar al Roster"}
@@ -1455,7 +1481,7 @@ export default function TournamentDetailPage() {
                   )}
                 </>
               ) : (
-                <p className="text-sm text-slate-400">
+                <p className="text-sm text-[var(--text-secondary)]">
                   Selecciona un equipo para visualizar o gestionar su plantilla.
                 </p>
               )}
@@ -1464,12 +1490,12 @@ export default function TournamentDetailPage() {
         )}
 
         {activeTab === "audit" && role !== "SPECTATOR" && (
-          <section className="rounded-2xl border border-white/10 bg-[#0F1623] p-5 sm:p-6">
-            <h2 className="mb-4 text-lg font-black text-white">
+          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)] sm:p-6">
+            <h2 className="mb-4 font-display text-lg font-black text-[var(--text-primary)]">
               Registro Cronológico de Auditoría (Inmutable)
             </h2>
             {viewComputed.auditLog.length === 0 ? (
-              <p className="text-sm text-slate-400">
+              <p className="text-sm text-[var(--text-secondary)]">
                 Aún no hay entradas registradas para este torneo.
               </p>
             ) : (
@@ -1477,22 +1503,22 @@ export default function TournamentDetailPage() {
                 {viewComputed.auditLog.map((entry) => (
                   <li
                     key={entry.id}
-                    className="rounded-xl border border-white/10 bg-[#090D16] px-4 py-3"
+                    className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-extrabold text-emerald-300">
+                      <span className="font-mono font-extrabold text-[var(--accent-live)]">
                         [{entry.entityType}] {entry.action}
                       </span>
-                      <span className="font-mono text-[11px] text-slate-500 tabular-nums">
+                      <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
                         {new Date(entry.timestamp).toLocaleString()}
                       </span>
                     </div>
-                    <p className="mt-1 text-slate-300">
-                      Responsable: <strong className="text-white">{entry.actor}</strong> (
+                    <p className="mt-1 text-[var(--text-secondary)]">
+                      Responsable: <strong className="text-[var(--text-primary)]">{entry.actor}</strong> (
                       {entry.role}) — {entry.reason}
                     </p>
                     {(entry.previousValue !== undefined || entry.newValue !== undefined) && (
-                      <p className="mt-1 font-mono text-[11px] text-slate-400">
+                      <p className="mt-1 font-mono text-[11px] text-[var(--text-muted)]">
                         {entry.previousValue !== undefined
                           ? `Anterior: ${JSON.stringify(entry.previousValue)} `
                           : ""}

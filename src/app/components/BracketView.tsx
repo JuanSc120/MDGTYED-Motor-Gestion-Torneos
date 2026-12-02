@@ -4,8 +4,8 @@ import React from "react";
 import { Eye, GitBranch, Play, Sparkles, Swords } from "lucide-react";
 import { SERIES_FORMAT_LABELS, UserRole } from "@/domain/entities/types";
 import type { SerializedTournament } from "@/infrastructure/repositories/InMemoryTournamentRepository";
-import { DISCIPLINE_ACCENT_HEX } from "@/components/branding/DisciplineLogo";
-import { TeamCrest } from "@/components/branding/TeamCrest";
+import { DISCIPLINE_ACCENT_HEX } from "@/components/BrandLogos";
+import { TeamCrest } from "@/components/TeamCrest";
 import { MATCH_STATUS_BADGES } from "./types";
 
 interface BracketViewProps {
@@ -53,22 +53,29 @@ function MatchCard({
 
   const canOperate = (role === "ORGANIZER" || role === "REFEREE") && !match.isBye;
   const periods = match.score.periods ?? [];
+  const getSeed = (id: string | null) => {
+    if (!id) return null;
+    const idx = tournament.participants.findIndex((p) => p.id === id);
+    return idx >= 0 ? idx + 1 : null;
+  };
+  const homeSeed = getSeed(match.homeParticipantId);
+  const awaySeed = getSeed(match.awayParticipantId);
 
   return (
     <div
-      className={`relative rounded-xl border p-3 transition ${
+      className={`relative rounded-xl border p-3 shadow-[var(--shadow-card)] transition ${
         match.state === "LIVE"
-          ? "border-rose-500/60 bg-[#151326] shadow-lg shadow-rose-500/10"
-          : "border-white/10 bg-[#090D16] hover:border-white/25"
+          ? "border-[var(--accent-live)]/65 bg-[var(--bg-surface)]"
+          : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]"
       }`}
     >
       <div className="mb-2 flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider">
-        <span className="text-slate-400">
+        <span className="font-mono text-[var(--text-secondary)] tabular-nums">
           {match.matchLabel ?? `${match.phaseName} · R${match.round}`}
         </span>
         <span className={`rounded-full border px-2 py-0.5 ${statusBadge.className}`}>
           {match.state === "LIVE" && (
-            <span className="mr-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-rose-400" />
+            <span className="mr-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-[#F43F5E]" />
           )}
           {statusBadge.label}
         </span>
@@ -76,57 +83,95 @@ function MatchCard({
 
       <div className="space-y-1.5">
         <div
-          className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs ${
+          className={`flex items-center justify-between rounded-lg border px-2 py-1.5 text-xs ${
             winnerId && winnerId === match.homeParticipantId
-              ? "border border-emerald-500/30 bg-emerald-500/15 font-bold text-emerald-100"
-              : "bg-[#131B2E] text-slate-200"
+              ? "font-bold text-[var(--text-primary)]"
+              : "border-transparent bg-[var(--bg-elevated)] text-[var(--text-primary)]"
           }`}
+          style={
+            winnerId && winnerId === match.homeParticipantId
+              ? {
+                  backgroundColor: "var(--winner-row-bg)",
+                  borderColor: "var(--winner-row-border)",
+                }
+              : undefined
+          }
         >
           <div className="flex min-w-0 items-center gap-2">
+            <span className="w-4 shrink-0 font-mono text-[10px] font-bold text-[var(--text-muted)] tabular-nums">
+              {homeSeed ? `#${homeSeed}` : "--"}
+            </span>
             {homeTeam ? (
               <TeamCrest
                 tag={homeTeam.tag ?? homeTeam.shortName}
                 primaryColor={homeTeam.primaryColor}
                 secondaryColor={homeTeam.secondaryColor}
                 crestStyle={homeTeam.crestStyle}
-                size={22}
+                crestIcon={homeTeam.crestIcon}
+                customLogoUrl={homeTeam.customLogoUrl}
+                size={24}
               />
             ) : (
-              <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded border border-white/10 bg-[#090D16] text-[9px] font-bold text-slate-500">
+              <span className="flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded border border-[var(--border-subtle)] bg-[var(--bg-muted)] font-mono text-[9px] font-bold text-[var(--text-muted)]">
                 --
               </span>
             )}
             <span className="truncate">{getName(match.homeParticipantId, homeTeam)}</span>
           </div>
-          <span className="ml-2 font-mono text-sm font-black text-white tabular-nums">
+          <span
+            className={`ml-2 inline-flex min-w-[26px] items-center justify-center rounded px-1.5 py-0.5 font-mono text-xs font-black tabular-nums ${
+              winnerId && winnerId === match.homeParticipantId
+                ? "bg-[var(--accent-esports)] text-white"
+                : "border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
+            }`}
+          >
             {match.isBye ? "-" : match.score.home}
           </span>
         </div>
 
         <div
-          className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs ${
+          className={`flex items-center justify-between rounded-lg border px-2 py-1.5 text-xs ${
             winnerId && winnerId === match.awayParticipantId
-              ? "border border-emerald-500/30 bg-emerald-500/15 font-bold text-emerald-100"
-              : "bg-[#131B2E] text-slate-200"
+              ? "font-bold text-[var(--text-primary)]"
+              : "border-transparent bg-[var(--bg-elevated)] text-[var(--text-primary)]"
           }`}
+          style={
+            winnerId && winnerId === match.awayParticipantId
+              ? {
+                  backgroundColor: "var(--winner-row-bg)",
+                  borderColor: "var(--winner-row-border)",
+                }
+              : undefined
+          }
         >
           <div className="flex min-w-0 items-center gap-2">
+            <span className="w-4 shrink-0 font-mono text-[10px] font-bold text-[var(--text-muted)] tabular-nums">
+              {awaySeed ? `#${awaySeed}` : "--"}
+            </span>
             {awayTeam ? (
               <TeamCrest
                 tag={awayTeam.tag ?? awayTeam.shortName}
                 primaryColor={awayTeam.primaryColor}
                 secondaryColor={awayTeam.secondaryColor}
                 crestStyle={awayTeam.crestStyle}
-                size={22}
+                crestIcon={awayTeam.crestIcon}
+                customLogoUrl={awayTeam.customLogoUrl}
+                size={24}
               />
             ) : (
-              <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded border border-white/10 bg-[#090D16] text-[9px] font-bold text-slate-500">
+              <span className="flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded border border-[var(--border-subtle)] bg-[var(--bg-muted)] font-mono text-[9px] font-bold text-[var(--text-muted)]">
                 --
               </span>
             )}
             <span className="truncate">{getName(match.awayParticipantId, awayTeam)}</span>
           </div>
-          <span className="ml-2 font-mono text-sm font-black text-white tabular-nums">
+          <span
+            className={`ml-2 inline-flex min-w-[26px] items-center justify-center rounded px-1.5 py-0.5 font-mono text-xs font-black tabular-nums ${
+              winnerId && winnerId === match.awayParticipantId
+                ? "bg-[var(--accent-esports)] text-white"
+                : "border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
+            }`}
+          >
             {match.isBye ? "-" : match.score.away}
           </span>
         </div>
@@ -137,7 +182,7 @@ function MatchCard({
           {periods.map((p) => (
             <span
               key={p.number}
-              className="rounded border border-white/10 bg-[#0F1623] px-1.5 py-0.5 text-[10px] font-semibold text-slate-300"
+              className="rounded border border-[var(--border-subtle)] bg-[var(--bg-muted)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-secondary)]"
             >
               {p.label}: {p.home}-{p.away}
             </span>
@@ -145,8 +190,8 @@ function MatchCard({
         </div>
       )}
 
-      <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2">
-        <span className="text-[10px] text-slate-500 tabular-nums">
+      <div className="mt-2.5 flex items-center justify-between border-t border-[var(--border-subtle)] pt-2">
+        <span className="font-mono text-[10px] text-[var(--text-secondary)] tabular-nums">
           {SERIES_FORMAT_LABELS[match.seriesFormat ?? tournament.seriesFormat]}
           {match.events.length > 0 ? ` · ${match.events.length} ev.` : ""}
         </span>
@@ -154,8 +199,8 @@ function MatchCard({
           <button
             type="button"
             onClick={() => onSelectMatch(match.id)}
-            style={canOperate ? { borderColor: `${accent}55` } : undefined}
-            className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#131B2E] px-2.5 py-1 text-[11px] font-bold text-slate-100 transition hover:bg-white hover:text-slate-950"
+            style={canOperate ? { borderColor: `${accent}66` } : undefined}
+            className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-bold text-[var(--text-primary)] transition hover:border-[#FF6B2C] hover:bg-[#FF6B2C] hover:text-white"
           >
             {canOperate ? (
               <>
@@ -194,11 +239,11 @@ function BracketColumns({
   const rounds = Array.from(new Set(matches.map((m) => m.round))).sort((a, b) => a - b);
 
   return (
-    <div className="space-y-4 rounded-2xl border border-white/10 bg-[#0F1623] p-4 sm:p-5">
+    <div className="space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)] sm:p-5">
       <div className="flex items-center gap-2">
         <GitBranch className="h-4 w-4" style={{ color: accentColor }} />
         <h3
-          className="text-sm font-black uppercase tracking-wider"
+          className="font-display text-sm font-black uppercase tracking-wider"
           style={{ color: accentColor }}
         >
           {title}
@@ -222,8 +267,8 @@ function BracketColumns({
 
           return (
             <div key={round} className="flex items-stretch">
-              <div className="flex min-w-[275px] flex-col">
-                <div className="mb-3 rounded-lg border border-white/10 bg-[#090D16] px-3 py-1.5 text-center text-xs font-extrabold uppercase tracking-wide text-slate-300">
+              <div className="flex min-w-[285px] flex-col">
+                <div className="mb-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-center font-mono text-xs font-extrabold uppercase tracking-wide text-[var(--text-secondary)]">
                   {headerLabel}
                 </div>
 
@@ -232,6 +277,8 @@ function BracketColumns({
                     {Array.from({ length: Math.ceil(roundMatches.length / 2) }, (_, pairIdx) => {
                       const topMatch = roundMatches[pairIdx * 2];
                       const bottomMatch = roundMatches[pairIdx * 2 + 1];
+                      const activeFork =
+                        topMatch?.state === "FINISHED" || bottomMatch?.state === "FINISHED";
                       return (
                         <div key={pairIdx} className="relative flex flex-1 flex-col justify-around gap-3 pr-7">
                           {topMatch && (
@@ -260,7 +307,7 @@ function BracketColumns({
                             <path
                               d="M0 2 H14 V98 H0 M14 50 H28"
                               fill="none"
-                              stroke="rgba(148,163,184,0.38)"
+                              stroke={activeFork ? "var(--accent-esports)" : "var(--connector-inactive)"}
                               strokeWidth="2"
                               vectorEffect="non-scaling-stroke"
                             />
@@ -294,7 +341,7 @@ function BracketColumns({
                               y1="5"
                               x2="28"
                               y2="5"
-                              stroke="rgba(148,163,184,0.38)"
+                              stroke={m.state === "FINISHED" ? "var(--accent-esports)" : "var(--connector-inactive)"}
                               strokeWidth="2"
                               vectorEffect="non-scaling-stroke"
                             />
@@ -323,12 +370,12 @@ export function BracketView({
 
   if (tournament.matches.length === 0) {
     return (
-      <section className="rounded-2xl border border-dashed border-white/15 bg-[#0F1623] p-10 text-center">
-        <Swords className="mx-auto h-8 w-8 text-slate-500" />
-        <h3 className="mt-3 text-base font-bold text-white">
+      <section className="rounded-2xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-surface)] p-10 text-center">
+        <Swords className="mx-auto h-8 w-8 text-[var(--text-muted)]" />
+        <h3 className="mt-3 font-display text-base font-bold text-[var(--text-primary)]">
           Fixture aún no generado
         </h3>
-        <p className="mt-1 text-sm text-slate-400">
+        <p className="mt-1 text-sm text-[var(--text-secondary)]">
           Inscribe al menos {tournament.capacity.min} participantes, cierra inscripciones y
           genera el fixture desde el encabezado del torneo.
         </p>
@@ -399,10 +446,10 @@ export function BracketView({
             return (
               <div
                 key={gName}
-                className="space-y-3 rounded-2xl border border-white/10 bg-[#0F1623] p-4"
+                className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)]"
               >
                 <h3
-                  className="text-sm font-black uppercase tracking-wider"
+                  className="font-display text-sm font-black uppercase tracking-wider"
                   style={{ color: accent }}
                 >
                   {gName}
@@ -447,12 +494,12 @@ export function BracketView({
         role === "ORGANIZER" &&
         tournament.state === "IN_PROGRESS" &&
         onGenerateSwissRound && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-4">
+          <div className="badge-open flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
             <div>
-              <p className="text-sm font-bold text-cyan-200">
+              <p className="font-display text-sm font-bold">
                 Formato Suizo — Rondas por Récord (W-L)
               </p>
-              <p className="text-xs text-cyan-100/75">
+              <p className="text-xs opacity-90">
                 {allCurrentFinished
                   ? "Todos los encuentros actuales finalizaron. Puedes emparejar la siguiente ronda."
                   : "Finaliza todos los partidos de la ronda actual para emparejar la siguiente."}
@@ -462,7 +509,7 @@ export function BracketView({
               type="button"
               disabled={!allCurrentFinished}
               onClick={onGenerateSwissRound}
-              className="inline-flex items-center gap-2 rounded-lg bg-cyan-400 px-4 py-2 text-xs font-extrabold text-slate-950 disabled:opacity-40"
+              className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent-esports)] px-4 py-2 text-xs font-extrabold text-white disabled:opacity-40"
             >
               <Sparkles className="h-4 w-4" />
               Generar Siguiente Ronda
@@ -476,10 +523,10 @@ export function BracketView({
           return (
             <section
               key={round}
-              className="space-y-3 rounded-2xl border border-white/10 bg-[#0F1623] p-5"
+              className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]"
             >
               <h3
-                className="text-xs font-black uppercase tracking-wider tabular-nums"
+                className="font-mono text-xs font-black uppercase tracking-wider tabular-nums"
                 style={{ color: accent }}
               >
                 Jornada / Ronda {round}

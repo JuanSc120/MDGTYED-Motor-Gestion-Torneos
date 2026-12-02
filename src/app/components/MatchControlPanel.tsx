@@ -20,9 +20,9 @@ import {
   UserRole,
 } from "@/domain/entities/types";
 import type { SerializedTournament } from "@/infrastructure/repositories/InMemoryTournamentRepository";
-import { DISCIPLINE_ACCENT_HEX } from "@/components/branding/DisciplineLogo";
+import { DISCIPLINE_ACCENT_HEX } from "@/components/BrandLogos";
 import { PatternBadge } from "@/components/branding/PatternBadge";
-import { TeamCrest } from "@/components/branding/TeamCrest";
+import { TeamCrest } from "@/components/TeamCrest";
 import { MATCH_STATUS_BADGES } from "./types";
 
 interface MatchControlPanelProps {
@@ -144,20 +144,20 @@ export function MatchControlPanel({
       aria-label="Planillero en Vivo"
       className="fixed inset-0 z-50 flex items-center justify-end bg-black/80 backdrop-blur-xs"
     >
-      <div className="flex h-full w-full max-w-2xl flex-col overflow-y-auto border-l border-white/10 bg-[#090D16] p-6 text-slate-100 shadow-2xl">
+      <div className="flex h-full w-full max-w-2xl flex-col overflow-y-auto border-l border-[var(--border-subtle)] bg-[var(--bg-app)] p-6 text-[var(--text-primary)] shadow-2xl">
         {/* Top Broadcast Scoreboard HUD */}
-        <div className="rounded-2xl border border-white/10 bg-[#0F1623] p-5">
+        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)]">
           <div className="flex items-start justify-between gap-4">
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className="text-xs font-extrabold uppercase tracking-wider"
+                className="font-mono text-xs font-extrabold uppercase tracking-wider"
                 style={{ color: accent }}
               >
                 {match.matchLabel ?? `${match.phaseName} · Ronda ${match.round}`}
               </span>
               <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${badge.className}`}>
                 {match.state === "LIVE" && (
-                  <span className="mr-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-rose-400" />
+                  <span className="mr-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-[#F43F5E]" />
                 )}
                 {badge.label}
               </span>
@@ -168,7 +168,7 @@ export function MatchControlPanel({
               type="button"
               onClick={onClose}
               aria-label="Cerrar planillero"
-              className="rounded-lg border border-white/10 p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5 text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
             >
               <X className="h-5 w-5" />
             </button>
@@ -182,19 +182,21 @@ export function MatchControlPanel({
                   primaryColor={homeTeam.primaryColor}
                   secondaryColor={homeTeam.secondaryColor}
                   crestStyle={homeTeam.crestStyle}
+                  crestIcon={homeTeam.crestIcon}
+                  customLogoUrl={homeTeam.customLogoUrl}
                   size={54}
                 />
               )}
-              <span className="text-sm font-black text-white">
+              <span className="font-display text-sm font-black text-[var(--text-primary)]">
                 {getName(match.homeParticipantId)}
               </span>
             </div>
 
             <div className="col-span-3 flex flex-col items-center">
-              <div className="rounded-xl border border-white/10 bg-[#090D16] px-4 py-2 font-mono text-3xl font-black text-white tabular-nums">
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2 font-mono text-3xl font-black text-[var(--text-primary)] tabular-nums">
                 {match.score.home} : {match.score.away}
               </div>
-              <span className="mt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              <span className="mt-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                 {match.score.isOfficial ? "Marcador Oficial" : "Marcador Provisional"}
               </span>
             </div>
@@ -206,10 +208,12 @@ export function MatchControlPanel({
                   primaryColor={awayTeam.primaryColor}
                   secondaryColor={awayTeam.secondaryColor}
                   crestStyle={awayTeam.crestStyle}
+                  crestIcon={awayTeam.crestIcon}
+                  customLogoUrl={awayTeam.customLogoUrl}
                   size={54}
                 />
               )}
-              <span className="text-sm font-black text-white">
+              <span className="font-display text-sm font-black text-[var(--text-primary)]">
                 {getName(match.awayParticipantId)}
               </span>
             </div>
@@ -217,7 +221,7 @@ export function MatchControlPanel({
         </div>
 
         {role === "SPECTATOR" && (
-          <div className="mt-4 rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-xs text-sky-200">
+          <div className="badge-open mt-4 rounded-xl border px-4 py-3 text-xs">
             Modo Espectador: visualización en solo lectura del encuentro, parciales y eventos.
           </div>
         )}
@@ -225,9 +229,9 @@ export function MatchControlPanel({
         <div className="mt-5 space-y-5">
           {/* State Controls */}
           {canOperate && (
-            <div className="space-y-3 rounded-xl border border-white/10 bg-[#0F1623] p-4">
+            <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)]">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-300">
+                <h3 className="font-display text-xs font-extrabold uppercase tracking-wider text-[var(--text-secondary)]">
                   Control de Estado del Encuentro
                 </h3>
                 <PatternBadge pattern="State" />
@@ -239,7 +243,7 @@ export function MatchControlPanel({
                     <button
                       type="button"
                       onClick={() => onExecute(() => services.startMatch(match.id))}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-2 text-xs font-extrabold text-slate-950"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#10B981] px-3.5 py-2 text-xs font-extrabold text-white"
                     >
                       <Play className="h-3.5 w-3.5" />
                       Iniciar
@@ -249,7 +253,7 @@ export function MatchControlPanel({
                       onClick={() =>
                         onExecute(() => services.suspendMatch(match.id, suspendReason))
                       }
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3.5 py-2 text-xs font-bold text-rose-300"
+                      className="badge-match-live inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-bold"
                     >
                       <ShieldAlert className="h-3.5 w-3.5" />
                       Suspender
@@ -262,7 +266,7 @@ export function MatchControlPanel({
                     <button
                       type="button"
                       onClick={() => onExecute(() => services.halftimeMatch(match.id))}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-extrabold text-slate-950"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-extrabold text-[#0B0E14]"
                     >
                       <Pause className="h-3.5 w-3.5" />
                       {meta.halftimeLabel}
@@ -285,7 +289,7 @@ export function MatchControlPanel({
                     <button
                       type="button"
                       onClick={() => onExecute(() => services.resumeMatch(match.id))}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-2 text-xs font-extrabold text-slate-950"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#10B981] px-3.5 py-2 text-xs font-extrabold text-white"
                     >
                       <Play className="h-3.5 w-3.5" />
                       Reanudar
@@ -306,7 +310,7 @@ export function MatchControlPanel({
                   <button
                     type="button"
                     onClick={() => onExecute(() => services.recoverMatch(match.id))}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-400 px-3.5 py-2 text-xs font-extrabold text-slate-950"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-esports)] px-3.5 py-2 text-xs font-extrabold text-white"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     Recuperar estado previo ({match.previousSuspendedState ?? "PREV"})
@@ -314,7 +318,7 @@ export function MatchControlPanel({
                 )}
 
                 {match.state === "FINISHED" && role === "REFEREE" && (
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-[var(--text-secondary)]">
                     Partido finalizado. Si detectas un error en el acta oficial, solicita una
                     Corrección Autorizada al Organizador.
                   </p>
@@ -325,17 +329,17 @@ export function MatchControlPanel({
                 match.state === "LIVE" ||
                 match.state === "HALFTIME") && (
                 <div className="flex items-center gap-2 pt-1">
-                  <span className="text-[11px] text-slate-400">Motivo suspensión:</span>
+                  <span className="text-[11px] text-[var(--text-secondary)]">Motivo suspensión:</span>
                   <input
                     type="text"
                     value={suspendReason}
                     onChange={(e) => setSuspendReason(e.target.value)}
-                    className="flex-1 rounded-lg border border-white/15 bg-[#090D16] px-2.5 py-1 text-xs text-white"
+                    className="flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs text-[var(--text-primary)]"
                   />
                 </div>
               )}
               {match.state === "SUSPENDED" && match.suspensionReason && (
-                <p className="text-xs text-amber-300">
+                <p className="badge-paused rounded border px-2.5 py-1 text-xs">
                   Motivo registrado: {match.suspensionReason}
                 </p>
               )}
@@ -343,16 +347,16 @@ export function MatchControlPanel({
           )}
 
           {/* Global Score & Map/Set Breakdown */}
-          <div className="space-y-4 rounded-xl border border-white/10 bg-[#0F1623] p-4">
+          <div className="space-y-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)]">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-300">
+              <h3 className="font-display text-xs font-extrabold uppercase tracking-wider text-[var(--text-secondary)]">
                 Marcador Global y Desglose por {meta.periodLabel}
               </h3>
               <PatternBadge pattern="Strategy" />
             </div>
 
             <div className="grid grid-cols-2 gap-4">
-              <label className="flex flex-col gap-1 text-xs font-bold text-slate-300">
+              <label className="flex flex-col gap-1 text-xs font-bold text-[var(--text-secondary)]">
                 {getName(match.homeParticipantId)}
                 <input
                   type="number"
@@ -363,10 +367,10 @@ export function MatchControlPanel({
                   }
                   value={homeScore}
                   onChange={(e) => setHomeScore(e.target.value)}
-                  className="min-h-11 rounded-lg border border-white/15 bg-[#090D16] px-3 text-lg font-black text-white tabular-nums disabled:opacity-50"
+                  className="min-h-11 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 font-mono text-lg font-black text-[var(--text-primary)] tabular-nums disabled:opacity-50"
                 />
               </label>
-              <label className="flex flex-col gap-1 text-xs font-bold text-slate-300">
+              <label className="flex flex-col gap-1 text-xs font-bold text-[var(--text-secondary)]">
                 {getName(match.awayParticipantId)}
                 <input
                   type="number"
@@ -377,21 +381,21 @@ export function MatchControlPanel({
                   }
                   value={awayScore}
                   onChange={(e) => setAwayScore(e.target.value)}
-                  className="min-h-11 rounded-lg border border-white/15 bg-[#090D16] px-3 text-lg font-black text-white tabular-nums disabled:opacity-50"
+                  className="min-h-11 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 font-mono text-lg font-black text-[var(--text-primary)] tabular-nums disabled:opacity-50"
                 />
               </label>
             </div>
 
-            <div className="space-y-2 border-t border-white/10 pt-3">
+            <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-400">
+                <span className="text-xs font-bold text-[var(--text-secondary)]">
                   Desglose por {meta.periodLabel}s
                 </span>
                 {canOperate && (match.state === "LIVE" || (canCorrect && showCorrection)) && (
                   <button
                     type="button"
                     onClick={addPeriodRow}
-                    className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-[#090D16] px-2.5 py-1 text-[11px] font-bold text-cyan-300"
+                    className="inline-flex items-center gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-bold text-[var(--accent-esports)]"
                   >
                     <Plus className="h-3 w-3" />
                     Agregar {meta.periodLabel}
@@ -415,7 +419,7 @@ export function MatchControlPanel({
                         )
                       )
                     }
-                    className="col-span-5 rounded-lg border border-white/15 bg-[#090D16] px-2.5 py-1.5 text-xs text-white"
+                    className="col-span-5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
                   />
                   <input
                     type="number"
@@ -432,7 +436,7 @@ export function MatchControlPanel({
                         )
                       )
                     }
-                    className="col-span-3 rounded-lg border border-white/15 bg-[#090D16] px-2.5 py-1.5 text-xs font-bold text-white tabular-nums"
+                    className="col-span-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 font-mono text-xs font-bold text-[var(--text-primary)] tabular-nums"
                   />
                   <input
                     type="number"
@@ -449,7 +453,7 @@ export function MatchControlPanel({
                         )
                       )
                     }
-                    className="col-span-3 rounded-lg border border-white/15 bg-[#090D16] px-2.5 py-1.5 text-xs font-bold text-white tabular-nums"
+                    className="col-span-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 font-mono text-xs font-bold text-[var(--text-primary)] tabular-nums"
                   />
                   {canOperate && (match.state === "LIVE" || (canCorrect && showCorrection)) && (
                     <button
@@ -458,7 +462,7 @@ export function MatchControlPanel({
                         setPeriods((prev) => prev.filter((_, i) => i !== idx))
                       }
                       aria-label={`Eliminar ${p.label}`}
-                      className="col-span-1 flex justify-center text-slate-400 hover:text-rose-400"
+                      className="col-span-1 flex justify-center text-[var(--text-secondary)] hover:text-rose-500"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -481,7 +485,7 @@ export function MatchControlPanel({
                       )
                     )
                   }
-                  className="rounded-lg border border-white/15 bg-[#090D16] px-4 py-2 text-xs font-bold text-white hover:border-white/30"
+                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2 text-xs font-bold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
                 >
                   Guardar Provisional
                 </button>
@@ -497,7 +501,7 @@ export function MatchControlPanel({
                       )
                     )
                   }
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#FF6B2C] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#EA580C]"
                 >
                   <CheckCircle2 className="h-4 w-4" />
                   Finalizar y Oficializar
@@ -507,26 +511,26 @@ export function MatchControlPanel({
 
             {/* RF-16 Corrección Autorizada */}
             {canCorrect && (
-              <div className="border-t border-white/10 pt-3">
+              <div className="border-t border-[var(--border-subtle)] pt-3">
                 {!showCorrection ? (
                   <button
                     type="button"
                     onClick={() => setShowCorrection(true)}
-                    className="inline-flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/15 px-3.5 py-2 text-xs font-extrabold text-amber-200 hover:bg-amber-500/25"
+                    className="badge-paused inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-extrabold"
                   >
                     <FileWarning className="h-4 w-4" />
                     Corrección Autorizada (RF-16)
                   </button>
                 ) : (
-                  <div className="space-y-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3">
+                  <div className="badge-paused space-y-2.5 rounded-xl border p-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-extrabold text-amber-200">
+                      <span className="text-xs font-extrabold">
                         Corrección Autorizada — Recálculo sin duplicación y Auditoría
                       </span>
                       <button
                         type="button"
                         onClick={() => setShowCorrection(false)}
-                        className="text-xs text-slate-300 underline"
+                        className="text-xs underline"
                       >
                         Cancelar
                       </button>
@@ -537,7 +541,7 @@ export function MatchControlPanel({
                       placeholder="Justificación obligatoria de corrección oficial"
                       value={correctionReason}
                       onChange={(e) => setCorrectionReason(e.target.value)}
-                      className="w-full rounded-lg border border-white/15 bg-[#090D16] px-3 py-2 text-xs text-white"
+                      className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)]"
                     />
                     <button
                       type="button"
@@ -554,7 +558,7 @@ export function MatchControlPanel({
                         );
                         setShowCorrection(false);
                       }}
-                      className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-extrabold text-slate-950 disabled:opacity-40"
+                      className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-extrabold text-[#0B0E14] disabled:opacity-40"
                     >
                       Confirmar Corrección Oficial
                     </button>
@@ -566,9 +570,9 @@ export function MatchControlPanel({
 
           {/* Fast Events */}
           {canOperate && match.state === "LIVE" && matchTeams.length > 0 && (
-            <div className="space-y-3 rounded-xl border border-white/10 bg-[#0F1623] p-4">
+            <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)]">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-300">
+                <h3 className="font-display text-xs font-extrabold uppercase tracking-wider text-[var(--text-secondary)]">
                   Registro Rápido de Eventos ({meta.name})
                 </h3>
                 <PatternBadge pattern="Patrón State + Strategy" />
@@ -584,7 +588,7 @@ export function MatchControlPanel({
                     const found = matchTeams.find((t) => t.id === id);
                     setEventPlayerId(found?.players[0]?.id ?? "");
                   }}
-                  className="min-h-10 rounded-lg border border-white/15 bg-[#090D16] px-2.5 text-xs text-white"
+                  className="min-h-10 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs text-[var(--text-primary)]"
                 >
                   {matchTeams.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -597,7 +601,7 @@ export function MatchControlPanel({
                   aria-label="Jugador"
                   value={eventPlayerId}
                   onChange={(e) => setEventPlayerId(e.target.value)}
-                  className="min-h-10 rounded-lg border border-white/15 bg-[#090D16] px-2.5 text-xs text-white"
+                  className="min-h-10 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs text-[var(--text-primary)]"
                 >
                   <option value="">Sin jugador específico</option>
                   {(selectedTeam?.players ?? []).map((pl) => (
@@ -611,7 +615,7 @@ export function MatchControlPanel({
                   aria-label="Tipo de evento"
                   value={eventType}
                   onChange={(e) => setEventType(e.target.value as MatchEventType)}
-                  className="min-h-10 rounded-lg border border-white/15 bg-[#090D16] px-2.5 text-xs text-white"
+                  className="min-h-10 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-xs text-[var(--text-primary)]"
                 >
                   {allowedEvents.map((ev) => (
                     <option key={ev} value={ev}>
@@ -628,7 +632,7 @@ export function MatchControlPanel({
                     value={eventMinute}
                     onChange={(e) => setEventMinute(e.target.value)}
                     placeholder="Min/Mapa"
-                    className="min-h-10 rounded-lg border border-white/15 bg-[#090D16] px-2.5 text-xs text-white tabular-nums"
+                    className="min-h-10 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 font-mono text-xs text-[var(--text-primary)] tabular-nums"
                   />
                   <input
                     type="number"
@@ -637,7 +641,7 @@ export function MatchControlPanel({
                     value={eventValue}
                     onChange={(e) => setEventValue(e.target.value)}
                     placeholder="Cant."
-                    className="min-h-10 rounded-lg border border-white/15 bg-[#090D16] px-2.5 text-xs text-white tabular-nums"
+                    className="min-h-10 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 font-mono text-xs text-[var(--text-primary)] tabular-nums"
                   />
                 </div>
               </div>
@@ -656,7 +660,7 @@ export function MatchControlPanel({
                     })
                   )
                 }
-                className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-cyan-400 px-4 text-xs font-extrabold text-slate-950 hover:bg-cyan-300"
+                className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--accent-esports)] px-4 text-xs font-extrabold text-white transition hover:opacity-90"
               >
                 <Plus className="h-4 w-4" />
                 Registrar Evento
@@ -665,12 +669,12 @@ export function MatchControlPanel({
           )}
 
           {/* Event Timeline */}
-          <div className="space-y-2 rounded-xl border border-white/10 bg-[#0F1623] p-4">
-            <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-300 tabular-nums">
+          <div className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)]">
+            <h3 className="font-display text-xs font-extrabold uppercase tracking-wider text-[var(--text-secondary)] tabular-nums">
               Eventos del Encuentro ({match.events.length})
             </h3>
             {match.events.length === 0 ? (
-              <p className="text-xs text-slate-500">Sin eventos registrados todavía.</p>
+              <p className="text-xs text-[var(--text-muted)]">Sin eventos registrados todavía.</p>
             ) : (
               <ul className="space-y-1.5 text-xs tabular-nums">
                 {match.events.map((ev) => {
@@ -679,16 +683,16 @@ export function MatchControlPanel({
                   return (
                     <li
                       key={ev.id}
-                      className="flex items-center justify-between rounded-lg border border-white/10 bg-[#090D16] px-3 py-2"
+                      className="flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2"
                     >
-                      <span className="text-slate-200">
-                        <strong className="text-emerald-300">
+                      <span className="text-[var(--text-primary)]">
+                        <strong className="text-[var(--accent-live)]">
                           {EVENT_TYPE_LABELS[ev.type]}
                         </strong>{" "}
                         {ev.value > 1 ? `x${ev.value} ` : ""}
                         — {pl ? (pl.ign ?? pl.name) : p?.name ?? ev.participantId}
                       </span>
-                      <span className="font-mono text-[11px] text-slate-400">
+                      <span className="font-mono text-[11px] text-[var(--text-secondary)]">
                         {meta.periodLabel} {ev.minuteOrPeriod}
                       </span>
                     </li>

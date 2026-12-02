@@ -12,16 +12,19 @@ import {
   CheckCircle2,
   Clock,
   Gamepad2,
+  Link2,
   Map as MapIcon,
   Plus,
+  RotateCcw,
   Sparkles,
   Star,
   Trash2,
   Trophy,
+  Upload,
   Users,
 } from "lucide-react";
 import { TournamentConfigValidator } from "@/domain/builder/TournamentConfigValidator";
-import { CrestStyle, Participant } from "@/domain/entities/Participant";
+import { CrestIcon, CrestStyle, Participant } from "@/domain/entities/Participant";
 import { Player } from "@/domain/entities/Player";
 import {
   ALL_DISCIPLINES,
@@ -44,9 +47,14 @@ import { MdgtyedContainer } from "@/infrastructure/MdgtyedContainer";
 import {
   DISCIPLINE_ACCENT_HEX,
   DisciplineLogo,
-} from "@/components/branding/DisciplineLogo";
+} from "@/components/BrandLogos";
+import { DisciplineBackdrop } from "@/components/DisciplineBackdrop";
 import { PatternBadge } from "@/components/branding/PatternBadge";
-import { TeamCrest } from "@/components/branding/TeamCrest";
+import {
+  CREST_ICON_OPTIONS,
+  TeamCrest,
+  renderInsigniaGlyph,
+} from "@/components/TeamCrest";
 import { SCORING_DETAILS, TIEBREAK_LABELS } from "./types";
 
 interface DraftParticipantItem {
@@ -57,12 +65,15 @@ interface DraftParticipantItem {
   primaryColor: string;
   secondaryColor: string;
   crestStyle: CrestStyle;
+  crestIcon: CrestIcon;
+  customLogoUrl?: string;
   players: string[];
 }
 
 interface TournamentWizardProps {
   container: MdgtyedContainer;
   role: UserRole;
+  initialFormat?: TournamentFormat;
 }
 
 const STEPS = [
@@ -97,23 +108,24 @@ const DEMO_ESPORT_PRESETS: Array<{
   primaryColor: string;
   secondaryColor: string;
   crestStyle: CrestStyle;
+  crestIcon: CrestIcon;
 }> = [
-  { name: "Leviatán", tag: "LEV", primaryColor: "#0EA5E9", secondaryColor: "#0F172A", crestStyle: "wing" },
-  { name: "KRÜ Esports", tag: "KRU", primaryColor: "#EC4899", secondaryColor: "#1E1B4B", crestStyle: "hexagon" },
-  { name: "Sentinels", tag: "SEN", primaryColor: "#EF4444", secondaryColor: "#18181B", crestStyle: "shield" },
-  { name: "LOUD", tag: "LOUD", primaryColor: "#22C55E", secondaryColor: "#052E16", crestStyle: "hexagon" },
-  { name: "Fnatic", tag: "FNC", primaryColor: "#F97316", secondaryColor: "#18181B", crestStyle: "crest" },
-  { name: "Paper Rex", tag: "PRX", primaryColor: "#F43F5E", secondaryColor: "#312E81", crestStyle: "wing" },
-  { name: "DRX", tag: "DRX", primaryColor: "#3B82F6", secondaryColor: "#0F172A", crestStyle: "shield" },
-  { name: "Team Heretics", tag: "TH", primaryColor: "#A855F7", secondaryColor: "#171717", crestStyle: "crest" },
-  { name: "G2 Esports", tag: "G2", primaryColor: "#E11D48", secondaryColor: "#0F172A", crestStyle: "hexagon" },
-  { name: "NRG Esports", tag: "NRG", primaryColor: "#06B6D4", secondaryColor: "#090D16", crestStyle: "shield" },
-  { name: "Gen.G", tag: "GEN", primaryColor: "#EAB308", secondaryColor: "#111827", crestStyle: "crest" },
-  { name: "EDward Gaming", tag: "EDG", primaryColor: "#DC2626", secondaryColor: "#0F172A", crestStyle: "wing" },
-  { name: "Cloud9", tag: "C9", primaryColor: "#38BDF8", secondaryColor: "#0C4A6E", crestStyle: "hexagon" },
-  { name: "100 Thieves", tag: "100T", primaryColor: "#EF4444", secondaryColor: "#09090B", crestStyle: "shield" },
-  { name: "NAVI", tag: "NAVI", primaryColor: "#FACC15", secondaryColor: "#1E293B", crestStyle: "wing" },
-  { name: "Team Liquid", tag: "TL", primaryColor: "#2563EB", secondaryColor: "#0B1120", crestStyle: "crest" },
+  { name: "Leviatán", tag: "LEV", primaryColor: "#0EA5E9", secondaryColor: "#0F172A", crestStyle: "wing", crestIcon: "dragon" },
+  { name: "KRÜ Esports", tag: "KRU", primaryColor: "#EC4899", secondaryColor: "#1E1B4B", crestStyle: "hexagon", crestIcon: "bolt" },
+  { name: "Sentinels", tag: "SEN", primaryColor: "#EF4444", secondaryColor: "#18181B", crestStyle: "shield", crestIcon: "tiger" },
+  { name: "LOUD", tag: "LOUD", primaryColor: "#22C55E", secondaryColor: "#052E16", crestStyle: "hexagon", crestIcon: "bolt" },
+  { name: "Fnatic", tag: "FNC", primaryColor: "#F97316", secondaryColor: "#18181B", crestStyle: "crest", crestIcon: "phoenix" },
+  { name: "Paper Rex", tag: "PRX", primaryColor: "#F43F5E", secondaryColor: "#312E81", crestStyle: "wing", crestIcon: "dragon" },
+  { name: "DRX", tag: "DRX", primaryColor: "#3B82F6", secondaryColor: "#0F172A", crestStyle: "shield", crestIcon: "eagle" },
+  { name: "Team Heretics", tag: "TH", primaryColor: "#A855F7", secondaryColor: "#171717", crestStyle: "crest", crestIcon: "skull" },
+  { name: "G2 Esports", tag: "G2", primaryColor: "#E11D48", secondaryColor: "#0F172A", crestStyle: "hexagon", crestIcon: "wolf" },
+  { name: "NRG Esports", tag: "NRG", primaryColor: "#06B6D4", secondaryColor: "#090D16", crestStyle: "shield", crestIcon: "star" },
+  { name: "Gen.G", tag: "GEN", primaryColor: "#EAB308", secondaryColor: "#111827", crestStyle: "crest", crestIcon: "tiger" },
+  { name: "EDward Gaming", tag: "EDG", primaryColor: "#DC2626", secondaryColor: "#0F172A", crestStyle: "wing", crestIcon: "lion" },
+  { name: "Cloud9", tag: "C9", primaryColor: "#38BDF8", secondaryColor: "#0C4A6E", crestStyle: "hexagon", crestIcon: "trident" },
+  { name: "100 Thieves", tag: "100T", primaryColor: "#EF4444", secondaryColor: "#09090B", crestStyle: "shield", crestIcon: "classic" },
+  { name: "NAVI", tag: "NAVI", primaryColor: "#FACC15", secondaryColor: "#1E293B", crestStyle: "wing", crestIcon: "crown" },
+  { name: "Team Liquid", tag: "TL", primaryColor: "#2563EB", secondaryColor: "#0B1120", crestStyle: "crest", crestIcon: "trident" },
 ];
 
 const DEMO_SPORT_PRESETS: Array<{
@@ -122,26 +134,31 @@ const DEMO_SPORT_PRESETS: Array<{
   primaryColor: string;
   secondaryColor: string;
   crestStyle: CrestStyle;
+  crestIcon: CrestIcon;
 }> = [
-  { name: "Ingeniería FC", tag: "ING", primaryColor: "#10B981", secondaryColor: "#064E3B", crestStyle: "shield" },
-  { name: "Arquitectura SC", tag: "ARQ", primaryColor: "#38BDF8", secondaryColor: "#0C4A6E", crestStyle: "crest" },
-  { name: "Derecho United", tag: "DER", primaryColor: "#F59E0B", secondaryColor: "#451A03", crestStyle: "shield" },
-  { name: "Administración Athletic", tag: "ADM", primaryColor: "#EF4444", secondaryColor: "#450A0A", crestStyle: "crest" },
-  { name: "Medicina Atlético", tag: "MED", primaryColor: "#14B8A6", secondaryColor: "#134E4A", crestStyle: "hexagon" },
-  { name: "Psicología Club", tag: "PSI", primaryColor: "#A855F7", secondaryColor: "#3B0764", crestStyle: "wing" },
-  { name: "Contaduría Real", tag: "CON", primaryColor: "#3B82F6", secondaryColor: "#172554", crestStyle: "crest" },
-  { name: "Sistemas Deportivo", tag: "SIS", primaryColor: "#06B6D4", secondaryColor: "#083344", crestStyle: "hexagon" },
-  { name: "Economía Sporting", tag: "ECO", primaryColor: "#84CC16", secondaryColor: "#1A2E05", crestStyle: "shield" },
-  { name: "Comunicación CF", tag: "COM", primaryColor: "#EC4899", secondaryColor: "#500724", crestStyle: "wing" },
-  { name: "Diseño Titanes", tag: "DIS", primaryColor: "#F97316", secondaryColor: "#431407", crestStyle: "hexagon" },
-  { name: "Industrial Halcones", tag: "IND", primaryColor: "#6366F1", secondaryColor: "#1E1B4B", crestStyle: "wing" },
-  { name: "Ciencias Unión", tag: "CIE", primaryColor: "#22C55E", secondaryColor: "#052E16", crestStyle: "crest" },
-  { name: "Educación FC", tag: "EDU", primaryColor: "#EAB308", secondaryColor: "#422006", crestStyle: "shield" },
-  { name: "Posgrados AC", tag: "POS", primaryColor: "#8B5CF6", secondaryColor: "#2E1065", crestStyle: "hexagon" },
-  { name: "Egresados Star", tag: "EGR", primaryColor: "#F43F5E", secondaryColor: "#4C0519", crestStyle: "crest" },
+  { name: "Ingeniería FC", tag: "ING", primaryColor: "#10B981", secondaryColor: "#064E3B", crestStyle: "shield", crestIcon: "trident" },
+  { name: "Arquitectura SC", tag: "ARQ", primaryColor: "#38BDF8", secondaryColor: "#0C4A6E", crestStyle: "crest", crestIcon: "crown" },
+  { name: "Derecho United", tag: "DER", primaryColor: "#F59E0B", secondaryColor: "#451A03", crestStyle: "shield", crestIcon: "lion" },
+  { name: "Administración Athletic", tag: "ADM", primaryColor: "#EF4444", secondaryColor: "#450A0A", crestStyle: "crest", crestIcon: "eagle" },
+  { name: "Medicina Atlético", tag: "MED", primaryColor: "#14B8A6", secondaryColor: "#134E4A", crestStyle: "hexagon", crestIcon: "phoenix" },
+  { name: "Psicología Club", tag: "PSI", primaryColor: "#A855F7", secondaryColor: "#3B0764", crestStyle: "wing", crestIcon: "wolf" },
+  { name: "Contaduría Real", tag: "CON", primaryColor: "#3B82F6", secondaryColor: "#172554", crestStyle: "crest", crestIcon: "crown" },
+  { name: "Sistemas Deportivo", tag: "SIS", primaryColor: "#06B6D4", secondaryColor: "#083344", crestStyle: "hexagon", crestIcon: "bolt" },
+  { name: "Economía Sporting", tag: "ECO", primaryColor: "#84CC16", secondaryColor: "#1A2E05", crestStyle: "shield", crestIcon: "classic" },
+  { name: "Comunicación CF", tag: "COM", primaryColor: "#EC4899", secondaryColor: "#500724", crestStyle: "wing", crestIcon: "star" },
+  { name: "Diseño Titanes", tag: "DIS", primaryColor: "#F97316", secondaryColor: "#431407", crestStyle: "hexagon", crestIcon: "dragon" },
+  { name: "Industrial Halcones", tag: "IND", primaryColor: "#6366F1", secondaryColor: "#1E1B4B", crestStyle: "wing", crestIcon: "eagle" },
+  { name: "Ciencias Unión", tag: "CIE", primaryColor: "#22C55E", secondaryColor: "#052E16", crestStyle: "crest", crestIcon: "tiger" },
+  { name: "Educación FC", tag: "EDU", primaryColor: "#EAB308", secondaryColor: "#422006", crestStyle: "shield", crestIcon: "star" },
+  { name: "Posgrados AC", tag: "POS", primaryColor: "#8B5CF6", secondaryColor: "#2E1065", crestStyle: "hexagon", crestIcon: "phoenix" },
+  { name: "Egresados Star", tag: "EGR", primaryColor: "#F43F5E", secondaryColor: "#4C0519", crestStyle: "crest", crestIcon: "skull" },
 ];
 
-export function TournamentWizard({ container, role }: TournamentWizardProps) {
+export function TournamentWizard({
+  container,
+  role,
+  initialFormat,
+}: TournamentWizardProps) {
   const router = useRouter();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const validator = useMemo(() => new TournamentConfigValidator(), []);
@@ -153,7 +170,9 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
   const [disciplineId, setDisciplineId] = useState<DisciplineId>("VALORANT");
   const [category, setCategory] = useState<DisciplineCategory>("ESPORTS");
 
-  const [format, setFormat] = useState<TournamentFormat>("DOUBLE_ELIMINATION");
+  const [format, setFormat] = useState<TournamentFormat>(
+    initialFormat ?? "DOUBLE_ELIMINATION"
+  );
   const [seriesFormat, setSeriesFormat] = useState<SeriesFormat>("BO3");
   const [maxParticipants, setMaxParticipants] = useState<number>(8);
   const [groupsCount, setGroupsCount] = useState<number>(2);
@@ -184,9 +203,11 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
   const [participants, setParticipants] = useState<DraftParticipantItem[]>([]);
   const [newTeamName, setNewTeamName] = useState("");
   const [newTeamTag, setNewTeamTag] = useState("");
-  const [newTeamPrimary, setNewTeamPrimary] = useState("#10B981");
+  const [newTeamPrimary, setNewTeamPrimary] = useState("#FF6B2C");
   const [newTeamSecondary, setNewTeamSecondary] = useState("#0F172A");
   const [newTeamCrest, setNewTeamCrest] = useState<CrestStyle>("shield");
+  const [newTeamIcon, setNewTeamIcon] = useState<CrestIcon>("phoenix");
+  const [newTeamCustomLogo, setNewTeamCustomLogo] = useState("");
   const [newTeamPlayers, setNewTeamPlayers] = useState("");
   const [openRegistrationAfterBuild, setOpenRegistrationAfterBuild] = useState(true);
 
@@ -284,6 +305,23 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
     });
   };
 
+  const handleLogoFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setSubmitError("El archivo de logo debe pesar menos de 2 MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setNewTeamCustomLogo(reader.result);
+        setSubmitError("");
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleAddParticipant = () => {
     if (!newTeamName.trim()) return;
     if (participants.length >= maxParticipants) return;
@@ -316,11 +354,14 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
         primaryColor: newTeamPrimary,
         secondaryColor: newTeamSecondary,
         crestStyle: newTeamCrest,
+        crestIcon: newTeamIcon,
+        customLogoUrl: newTeamCustomLogo.trim() || undefined,
         players,
       },
     ]);
     setNewTeamName("");
     setNewTeamTag("");
+    setNewTeamCustomLogo("");
     setNewTeamPlayers("");
   };
 
@@ -350,6 +391,7 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
         primaryColor: preset.primaryColor,
         secondaryColor: preset.secondaryColor,
         crestStyle: preset.crestStyle,
+        crestIcon: preset.crestIcon,
         players,
       });
       existing.add(preset.name.toLowerCase());
@@ -435,6 +477,8 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
               primaryColor: p.primaryColor,
               secondaryColor: p.secondaryColor,
               crestStyle: p.crestStyle,
+              crestIcon: p.crestIcon,
+              customLogoUrl: p.customLogoUrl,
               players: p.players.map(
                 (pl, idx) =>
                   new Player({
@@ -510,6 +554,8 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                 primaryColor: p.primaryColor,
                 secondaryColor: p.secondaryColor,
                 crestStyle: p.crestStyle,
+                crestIcon: p.crestIcon,
+                customLogoUrl: p.customLogoUrl,
                 seed: idx + 1,
                 players: p.players.map(
                   (pl, pIdx) =>
@@ -580,9 +626,9 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
 
   if (role !== "ORGANIZER") {
     return (
-      <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-6 text-amber-200">
+      <div className="badge-paused rounded-2xl border p-6">
         <h2 className="text-lg font-bold">Acceso restringido a Organizador</h2>
-        <p className="mt-1 text-sm text-amber-100/80">
+        <p className="mt-1 text-sm opacity-90">
           Cambia el rol activo a <strong>Organizador / Admin</strong> en la barra superior
           para diseñar y construir nuevos torneos con el patrón Builder.
         </p>
@@ -600,12 +646,12 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
           .map((w) => w[0]?.toUpperCase() ?? "")
           .join("")
           .slice(0, 4)
-      : "TAG");
+      : "CLUB");
 
   return (
     <div className="space-y-6">
       {/* Progress bar */}
-      <nav aria-label="Progreso del asistente" className="rounded-2xl border border-white/10 bg-[#0F1623] p-4">
+      <nav aria-label="Progreso del asistente" className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)]">
         <ol className="grid gap-2 sm:grid-cols-5">
           {STEPS.map((s, idx) => {
             const active = idx === step;
@@ -619,14 +665,14 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                   style={active ? { borderColor: accentHex } : undefined}
                   className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left text-xs font-bold tabular-nums transition ${
                     active
-                      ? "bg-white/10 text-white"
+                      ? "bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-xs"
                       : done
-                        ? "border-emerald-500/30 bg-emerald-950/30 text-emerald-200 hover:border-emerald-400/50"
-                        : "border-white/10 bg-[#090D16] text-slate-400 hover:border-white/20 hover:text-slate-200"
+                        ? "badge-live hover:opacity-90"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-muted)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                   }`}
                 >
                   <span>{s.label}</span>
-                  {done && <Check className="h-3.5 w-3.5 text-emerald-400" />}
+                  {done && <Check className="h-3.5 w-3.5 text-[var(--accent-live)]" />}
                 </button>
               </li>
             );
@@ -635,7 +681,7 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
       </nav>
 
       {/* Main Step Card */}
-      <section className="rounded-2xl border border-white/10 bg-[#0F1623] p-6 sm:p-8">
+      <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-card)] sm:p-8">
         {step === 0 && (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -643,13 +689,13 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                 <h2
                   ref={headingRef}
                   tabIndex={-1}
-                  className="text-xl font-black text-white outline-none"
+                  className="font-display text-xl font-black text-[var(--text-primary)] outline-none"
                 >
                   Paso 1 — Disciplina Competitiva
                 </h2>
-                <p className="mt-1 text-sm text-slate-400">
-                  Elige un deporte tradicional o videojuego oficial. Las paletas, formatos,
-                  map pools y estadísticas se adaptan automáticamente.
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                  Elige un deporte tradicional o videojuego oficial. Las fotografías, emblemas,
+                  formatos y estadísticas se adaptan automáticamente.
                 </p>
               </div>
               <PatternBadge pattern="Builder" />
@@ -657,7 +703,7 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
 
             <div className="grid gap-4 md:grid-cols-2">
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="trn-name" className="text-xs font-bold uppercase tracking-wide text-slate-300">
+                <label htmlFor="trn-name" className="text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">
                   Nombre del torneo *
                 </label>
                 <input
@@ -666,17 +712,17 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Ej. Torneo Interfacultades Valorant 2026"
-                  className="min-h-11 rounded-xl border border-white/15 bg-[#090D16] px-3.5 text-sm text-white placeholder:text-slate-500"
+                  className="min-h-11 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                 />
                 {validation.fieldErrors.name && (
-                  <span className="text-xs font-medium text-rose-400">
+                  <span className="text-xs font-medium text-rose-500">
                     {validation.fieldErrors.name}
                   </span>
                 )}
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="trn-org" className="text-xs font-bold uppercase tracking-wide text-slate-300">
+                <label htmlFor="trn-org" className="text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">
                   Organizador *
                 </label>
                 <input
@@ -685,20 +731,20 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                   value={organizer}
                   onChange={(e) => setOrganizer(e.target.value)}
                   placeholder="Ej. Liga Universitaria"
-                  className="min-h-11 rounded-xl border border-white/15 bg-[#090D16] px-3.5 text-sm text-white placeholder:text-slate-500"
+                  className="min-h-11 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                 />
                 {validation.fieldErrors.organizer && (
-                  <span className="text-xs font-medium text-rose-400">
+                  <span className="text-xs font-medium text-rose-500">
                     {validation.fieldErrors.organizer}
                   </span>
                 )}
               </div>
             </div>
 
-            <div className="flex items-center justify-between rounded-xl border border-white/10 bg-[#090D16] px-4 py-3">
+            <div className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3">
               <div>
-                <p className="text-sm font-bold text-white">Visibilidad del Torneo</p>
-                <p className="text-xs text-slate-400">
+                <p className="text-sm font-bold text-[var(--text-primary)]">Visibilidad del Torneo</p>
+                <p className="text-xs text-[var(--text-secondary)]">
                   {isPublished
                     ? "Torneo Público: visible en el portal para espectadores."
                     : "Torneo Privado: restringido a Organizadores y Planilleros."}
@@ -710,7 +756,7 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                 aria-checked={isPublished}
                 onClick={() => setIsPublished((v) => !v)}
                 className={`relative inline-flex h-7 w-12 items-center rounded-full transition ${
-                  isPublished ? "bg-emerald-500" : "bg-slate-700"
+                  isPublished ? "bg-[var(--accent-live)]" : "bg-slate-600"
                 }`}
               >
                 <span
@@ -721,13 +767,13 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
               </button>
             </div>
 
-            <div className="space-y-4">
+            <div className="space-y-5">
               <div>
-                <div className="mb-2.5 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-emerald-300">
+                <div className="mb-2.5 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[var(--accent-live)]">
                   <Trophy className="h-4 w-4" />
                   Deportes Tradicionales
                 </div>
-                <div className="grid gap-3 sm:grid-cols-3">
+                <div className="grid gap-4 sm:grid-cols-3">
                   {sportsList.map((d) => {
                     const selected = disciplineId === d.id;
                     const dAccent = DISCIPLINE_ACCENT_HEX[d.id];
@@ -736,19 +782,35 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                         key={d.id}
                         type="button"
                         onClick={() => handleSelectDiscipline(d.id)}
-                        style={selected ? { borderColor: dAccent } : undefined}
-                        className={`flex flex-col items-start rounded-xl border p-4 text-left transition ${
+                        style={selected ? { borderColor: dAccent, boxShadow: `0 0 0 2px ${dAccent}66` } : undefined}
+                        className={`group relative flex h-48 flex-col justify-between overflow-hidden rounded-xl border p-4 text-left transition ${
                           selected
-                            ? "bg-white/10"
-                            : "border-white/10 bg-[#090D16] hover:border-white/25"
+                            ? "border-[#FF6B2C]"
+                            : "border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
                         }`}
                       >
-                        <div className="flex w-full items-center justify-between">
-                          <DisciplineLogo disciplineId={d.id} size={36} />
-                          {selected && <CheckCircle2 className="h-4 w-4" style={{ color: dAccent }} />}
+                        <DisciplineBackdrop
+                          disciplineId={d.id}
+                          hoverZoom
+                          overlayClassName="bg-gradient-to-t from-black/90 via-black/55 to-black/25"
+                        />
+                        <div className="relative z-10 flex w-full items-center justify-between">
+                          <DisciplineLogo disciplineId={d.id} size={40} />
+                          {selected && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#FF6B2C] px-2.5 py-0.5 text-[10px] font-black uppercase text-white shadow">
+                              <CheckCircle2 className="h-3 w-3" />
+                              Activo
+                            </span>
+                          )}
                         </div>
-                        <span className="mt-2.5 text-sm font-extrabold text-white">{d.name}</span>
-                        <span className="mt-1 text-xs text-slate-400">{d.description}</span>
+                        <div className="relative z-10">
+                          <span className="block font-display text-base font-black text-white drop-shadow-xs">
+                            {d.name}
+                          </span>
+                          <span className="mt-0.5 block line-clamp-2 text-[11px] text-slate-200/90">
+                            {d.description}
+                          </span>
+                        </div>
                       </button>
                     );
                   })}
@@ -756,11 +818,11 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
               </div>
 
               <div>
-                <div className="mb-2.5 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-cyan-300">
+                <div className="mb-2.5 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[var(--accent-esports)]">
                   <Gamepad2 className="h-4 w-4" />
                   Esports / Videojuegos Competitivos
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {esportsList.map((d) => {
                     const selected = disciplineId === d.id;
                     const dAccent = DISCIPLINE_ACCENT_HEX[d.id];
@@ -769,19 +831,35 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                         key={d.id}
                         type="button"
                         onClick={() => handleSelectDiscipline(d.id)}
-                        style={selected ? { borderColor: dAccent } : undefined}
-                        className={`flex flex-col items-start rounded-xl border p-4 text-left transition ${
+                        style={selected ? { borderColor: dAccent, boxShadow: `0 0 0 2px ${dAccent}66` } : undefined}
+                        className={`group relative flex h-44 flex-col justify-between overflow-hidden rounded-xl border p-4 text-left transition ${
                           selected
-                            ? "bg-white/10"
-                            : "border-white/10 bg-[#090D16] hover:border-white/25"
+                            ? "border-[#FF6B2C]"
+                            : "border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
                         }`}
                       >
-                        <div className="flex w-full items-center justify-between">
-                          <DisciplineLogo disciplineId={d.id} size={36} />
-                          {selected && <CheckCircle2 className="h-4 w-4" style={{ color: dAccent }} />}
+                        <DisciplineBackdrop
+                          disciplineId={d.id}
+                          hoverZoom
+                          overlayClassName="bg-gradient-to-t from-black/90 via-black/55 to-black/25"
+                        />
+                        <div className="relative z-10 flex w-full items-center justify-between">
+                          <DisciplineLogo disciplineId={d.id} size={38} />
+                          {selected && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#FF6B2C] px-2 py-0.5 text-[10px] font-black uppercase text-white shadow">
+                              <CheckCircle2 className="h-3 w-3" />
+                              Activo
+                            </span>
+                          )}
                         </div>
-                        <span className="mt-2.5 text-sm font-extrabold text-white">{d.name}</span>
-                        <span className="mt-1 text-xs text-slate-400">{d.description}</span>
+                        <div className="relative z-10">
+                          <span className="block font-display text-base font-black text-white drop-shadow-xs">
+                            {d.name}
+                          </span>
+                          <span className="mt-0.5 block line-clamp-2 text-[11px] text-slate-200/90">
+                            {d.description}
+                          </span>
+                        </div>
                       </button>
                     );
                   })}
@@ -798,11 +876,11 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                 <h2
                   ref={headingRef}
                   tabIndex={-1}
-                  className="text-xl font-black text-white outline-none"
+                  className="font-display text-xl font-black text-[var(--text-primary)] outline-none"
                 >
                   Paso 2 — Formato, Series y Parámetros de {meta.name}
                 </h2>
-                <p className="mt-1 text-sm text-slate-400">
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">
                   Configuración recomendada:{" "}
                   <span className="font-semibold" style={{ color: accentHex }}>
                     {TOURNAMENT_FORMAT_LABELS[meta.recommendedTournamentFormat]} ·{" "}
@@ -814,7 +892,7 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
             </div>
 
             <div className="space-y-2.5">
-              <span className="block text-xs font-bold uppercase tracking-wide text-slate-300">
+              <span className="block text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">
                 Estructura del Torneo
               </span>
               <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
@@ -829,16 +907,16 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                       style={selected ? { borderColor: accentHex } : undefined}
                       className={`flex flex-col items-start rounded-xl border p-4 text-left transition ${
                         selected
-                          ? "bg-white/10"
-                          : "border-white/10 bg-[#090D16] hover:border-white/25"
+                          ? "bg-[var(--bg-elevated)] shadow-xs"
+                          : "border-[var(--border-subtle)] bg-[var(--bg-muted)] hover:border-[var(--border-strong)]"
                       }`}
                     >
                       <div className="flex w-full items-center justify-between gap-2">
-                        <span className="text-sm font-extrabold text-white">
+                        <span className="text-sm font-extrabold text-[var(--text-primary)]">
                           {TOURNAMENT_FORMAT_LABELS[fmt]}
                         </span>
                         {isRecommended && (
-                          <span className="rounded border border-emerald-500/30 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                          <span className="badge-live rounded border px-1.5 py-0.5 text-[10px] font-bold">
                             Ideal
                           </span>
                         )}
@@ -851,7 +929,7 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
 
             <div className="grid gap-6 md:grid-cols-2">
               <div className="space-y-2.5">
-                <span className="block text-xs font-bold uppercase tracking-wide text-slate-300">
+                <span className="block text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">
                   Capacidad de Participantes
                 </span>
                 <div className="flex flex-wrap gap-2">
@@ -860,17 +938,17 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                       key={cap}
                       type="button"
                       onClick={() => setMaxParticipants(cap)}
-                      className={`min-h-10 rounded-lg border px-4 text-sm font-bold tabular-nums transition ${
+                      className={`min-h-10 rounded-lg border px-4 font-mono text-sm font-bold tabular-nums transition ${
                         maxParticipants === cap
-                          ? "border-white bg-white text-slate-950"
-                          : "border-white/10 bg-[#090D16] text-slate-200 hover:border-white/25"
+                          ? "border-[#FF6B2C] bg-[#FF6B2C] text-white"
+                          : "border-[var(--border-subtle)] bg-[var(--bg-muted)] text-[var(--text-primary)] hover:border-[var(--border-strong)]"
                       }`}
                     >
                       {cap} equipos
                     </button>
                   ))}
                 </div>
-                <label className="mt-2 flex items-center gap-2 text-xs text-slate-400">
+                <label className="mt-2 flex items-center gap-2 text-xs text-[var(--text-secondary)]">
                   <span>Personalizado:</span>
                   <input
                     type="number"
@@ -878,18 +956,18 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                     max={64}
                     value={maxParticipants}
                     onChange={(e) => setMaxParticipants(Math.max(2, Number(e.target.value) || 2))}
-                    className="w-24 rounded-lg border border-white/15 bg-[#090D16] px-2.5 py-1.5 text-sm font-bold text-white tabular-nums"
+                    className="w-24 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums"
                   />
                 </label>
                 {validation.fieldErrors.capacity && (
-                  <p className="text-xs font-medium text-rose-400">
+                  <p className="text-xs font-medium text-rose-500">
                     {validation.fieldErrors.capacity}
                   </p>
                 )}
               </div>
 
               <div className="space-y-2.5">
-                <span className="block text-xs font-bold uppercase tracking-wide text-slate-300">
+                <span className="block text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">
                   Formato de Encuentro / Serie
                 </span>
                 <div className="grid grid-cols-2 gap-2">
@@ -903,22 +981,22 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                         onClick={() => setSeriesFormat(sf)}
                         className={`flex items-center justify-between rounded-lg border px-3 py-2.5 text-xs font-bold transition ${
                           selected
-                            ? "border-cyan-400 bg-cyan-500/15 text-cyan-200"
+                            ? "badge-open"
                             : allowed
-                              ? "border-white/10 bg-[#090D16] text-slate-200 hover:border-white/25"
-                              : "border-rose-500/20 bg-[#090D16]/40 text-slate-500"
+                              ? "border-[var(--border-subtle)] bg-[var(--bg-muted)] text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+                              : "border-rose-500/30 bg-[var(--bg-muted)]/60 text-[var(--text-muted)]"
                         }`}
                       >
                         <span>{SERIES_FORMAT_LABELS[sf]}</span>
                         {sf === meta.defaultSeriesFormat && (
-                          <Star className="h-3.5 w-3.5 text-emerald-400" />
+                          <Star className="h-3.5 w-3.5 text-[var(--accent-live)]" />
                         )}
                       </button>
                     );
                   })}
                 </div>
                 {validation.fieldErrors.seriesFormat && (
-                  <p className="text-xs font-medium text-rose-400">
+                  <p className="text-xs font-medium text-rose-500">
                     {validation.fieldErrors.seriesFormat}
                   </p>
                 )}
@@ -926,18 +1004,18 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
             </div>
 
             {format === "GROUPS_PLAYOFFS" && (
-              <div className="rounded-xl border border-white/10 bg-[#090D16] p-4">
-                <label className="flex flex-wrap items-center gap-4 text-sm font-bold text-white">
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4">
+                <label className="flex flex-wrap items-center gap-4 text-sm font-bold text-[var(--text-primary)]">
                   <span>Cantidad de Grupos:</span>
                   {[2, 4].map((gc) => (
                     <button
                       key={gc}
                       type="button"
                       onClick={() => setGroupsCount(gc)}
-                      className={`rounded-lg border px-3.5 py-1.5 text-xs font-bold tabular-nums ${
+                      className={`rounded-lg border px-3.5 py-1.5 font-mono text-xs font-bold tabular-nums ${
                         groupsCount === gc
-                          ? "border-emerald-500 bg-emerald-500/20 text-emerald-300"
-                          : "border-white/10 bg-[#0F1623] text-slate-300"
+                          ? "badge-live"
+                          : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
                       }`}
                     >
                       {gc} Grupos
@@ -948,8 +1026,8 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
             )}
 
             {/* Parámetros específicos por disciplina */}
-            <div className="rounded-xl border border-white/10 bg-[#090D16] p-4 space-y-4">
-              <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-white">
+            <div className="space-y-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4">
+              <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[var(--text-primary)]">
                 {category === "ESPORTS" ? (
                   <>
                     <MapIcon className="h-4 w-4" style={{ color: accentHex }} />
@@ -967,7 +1045,7 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                 <div className="grid gap-4 md:grid-cols-2">
                   {availablePool.length > 0 && (
                     <div className="space-y-2">
-                      <span className="block text-xs font-semibold text-slate-300">
+                      <span className="block text-xs font-semibold text-[var(--text-secondary)]">
                         Map Pool Oficial ({mapPool.length} seleccionados)
                       </span>
                       <div className="flex flex-wrap gap-2">
@@ -980,8 +1058,8 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                               onClick={() => toggleMap(mapName)}
                               className={`rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
                                 active
-                                  ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-200"
-                                  : "border-white/10 bg-[#0F1623] text-slate-400 hover:border-white/25"
+                                  ? "badge-open"
+                                  : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]"
                               }`}
                             >
                               {mapName}
@@ -995,7 +1073,7 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                   <div className="space-y-2">
                     <label
                       htmlFor="ot-rule"
-                      className="block text-xs font-semibold text-slate-300"
+                      className="block text-xs font-semibold text-[var(--text-secondary)]"
                     >
                       Rondas y Regla de Overtime
                     </label>
@@ -1003,7 +1081,7 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                       id="ot-rule"
                       value={overtimeRule}
                       onChange={(e) => setOvertimeRule(e.target.value)}
-                      className="min-h-10 w-full rounded-lg border border-white/15 bg-[#0F1623] px-3 text-xs font-semibold text-white"
+                      className="min-h-10 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-primary)]"
                     >
                       <option value="MR12 + Overtime Win-by-2">MR12 + Overtime Win-by-2</option>
                       <option value="MR12 + Overtime MR3">MR12 + Overtime MR3 (CS2 Premier)</option>
@@ -1019,10 +1097,10 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                       key={pts}
                       type="button"
                       onClick={() => setPointsPerSet(pts)}
-                      className={`rounded-lg border px-4 py-2 text-xs font-bold tabular-nums ${
+                      className={`rounded-lg border px-4 py-2 font-mono text-xs font-bold tabular-nums ${
                         pointsPerSet === pts
-                          ? "border-sky-400 bg-sky-500/15 text-sky-200"
-                          : "border-white/10 bg-[#0F1623] text-slate-300"
+                          ? "badge-open"
+                          : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
                       }`}
                     >
                       Sets a {pts} puntos (Tie-break 15 pts)
@@ -1031,23 +1109,23 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                 </div>
               ) : (
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <label className="flex flex-col gap-1 text-xs font-semibold text-slate-300">
+                  <label className="flex flex-col gap-1 text-xs font-semibold text-[var(--text-secondary)]">
                     Cantidad de {meta.periodLabel}s
                     <select
                       value={periodsCount}
                       onChange={(e) => setPeriodsCount(Number(e.target.value))}
-                      className="min-h-10 rounded-lg border border-white/15 bg-[#0F1623] px-3 text-xs font-bold text-white tabular-nums"
+                      className="min-h-10 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 font-mono text-xs font-bold text-[var(--text-primary)] tabular-nums"
                     >
                       <option value={2}>2 Tiempos (Reglamentario)</option>
                       <option value={4}>4 Cuartos (FIBA / NBA)</option>
                     </select>
                   </label>
-                  <label className="flex flex-col gap-1 text-xs font-semibold text-slate-300">
+                  <label className="flex flex-col gap-1 text-xs font-semibold text-[var(--text-secondary)]">
                     Duración por {meta.periodLabel} (minutos)
                     <select
                       value={periodDurationMinutes}
                       onChange={(e) => setPeriodDurationMinutes(Number(e.target.value))}
-                      className="min-h-10 rounded-lg border border-white/15 bg-[#0F1623] px-3 text-xs font-bold text-white tabular-nums"
+                      className="min-h-10 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 font-mono text-xs font-bold text-[var(--text-primary)] tabular-nums"
                     >
                       <option value={45}>45 min (Fútbol 11)</option>
                       <option value={35}>35 min (Juvenil)</option>
@@ -1069,11 +1147,11 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                 <h2
                   ref={headingRef}
                   tabIndex={-1}
-                  className="text-xl font-black text-white outline-none"
+                  className="font-display text-xl font-black text-[var(--text-primary)] outline-none"
                 >
                   Paso 3 — Reglas de Puntuación y Desempate
                 </h2>
-                <p className="mt-1 text-sm text-slate-400">
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">
                   Selecciona la estrategia compatible con <strong>{meta.name}</strong> y
                   prioriza los criterios de desempate.
                 </p>
@@ -1082,7 +1160,7 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
             </div>
 
             <div className="space-y-2.5">
-              <span className="block text-xs font-bold uppercase tracking-wide text-slate-300">
+              <span className="block text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">
                 Estrategia de Puntuación
               </span>
               <div className="grid gap-3 md:grid-cols-2">
@@ -1097,12 +1175,12 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                       style={selected ? { borderColor: accentHex } : undefined}
                       className={`flex flex-col items-start rounded-xl border p-4 text-left transition ${
                         selected
-                          ? "bg-white/10"
-                          : "border-white/10 bg-[#090D16] hover:border-white/25"
+                          ? "bg-[var(--bg-elevated)] shadow-xs"
+                          : "border-[var(--border-subtle)] bg-[var(--bg-muted)] hover:border-[var(--border-strong)]"
                       }`}
                     >
-                      <span className="text-sm font-extrabold text-white">{info.label}</span>
-                      <span className="mt-1 text-xs text-slate-300">{info.breakdown}</span>
+                      <span className="text-sm font-extrabold text-[var(--text-primary)]">{info.label}</span>
+                      <span className="mt-1 text-xs text-[var(--text-secondary)]">{info.breakdown}</span>
                     </button>
                   );
                 })}
@@ -1111,7 +1189,7 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
 
             <div className="grid gap-6 lg:grid-cols-2">
               <div className="space-y-2.5">
-                <span className="block text-xs font-bold uppercase tracking-wide text-slate-300">
+                <span className="block text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">
                   Criterios Disponibles
                 </span>
                 <div className="space-y-2">
@@ -1124,10 +1202,10 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                         key={key}
                         className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-sm ${
                           disabled
-                            ? "cursor-not-allowed border-white/5 bg-[#090D16]/40 text-slate-500"
+                            ? "cursor-not-allowed border-[var(--border-subtle)]/40 bg-[var(--bg-muted)]/40 text-[var(--text-muted)]"
                             : active
-                              ? "cursor-pointer border-emerald-500/50 bg-emerald-500/10 text-white"
-                              : "cursor-pointer border-white/10 bg-[#090D16] text-slate-300"
+                              ? "badge-live cursor-pointer font-semibold"
+                              : "cursor-pointer border-[var(--border-subtle)] bg-[var(--bg-muted)] text-[var(--text-primary)]"
                         }`}
                       >
                         <span className="flex items-center gap-2.5 font-medium">
@@ -1136,12 +1214,12 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                             disabled={disabled}
                             checked={active}
                             onChange={() => toggleTieBreak(key)}
-                            className="h-4 w-4 accent-emerald-500"
+                            className="h-4 w-4 accent-[#10B981]"
                           />
                           {TIEBREAK_LABELS[key]}
                         </span>
                         {disabled && (
-                          <span className="text-[10px] text-slate-500">Solo Esports</span>
+                          <span className="text-[10px] text-[var(--text-muted)]">Solo Esports</span>
                         )}
                       </label>
                     );
@@ -1150,11 +1228,11 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
               </div>
 
               <div className="space-y-2.5">
-                <span className="block text-xs font-bold uppercase tracking-wide text-slate-300">
+                <span className="block text-xs font-bold uppercase tracking-wide text-[var(--text-secondary)]">
                   Orden de Prioridad Activo
                 </span>
                 {tieBreakOrder.length === 0 ? (
-                  <p className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-xs font-semibold text-rose-300">
+                  <p className="badge-match-live rounded-xl border p-4 text-xs font-semibold">
                     Selecciona al menos un criterio de desempate.
                   </p>
                 ) : (
@@ -1162,13 +1240,13 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                     {tieBreakOrder.map((key, idx) => (
                       <li
                         key={key}
-                        className="flex items-center justify-between rounded-xl border border-white/10 bg-[#090D16] px-3.5 py-2.5"
+                        className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2.5"
                       >
                         <div className="flex items-center gap-3">
-                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-black text-emerald-300 tabular-nums">
+                          <span className="badge-live flex h-6 w-6 items-center justify-center rounded-full border font-mono text-xs font-black tabular-nums">
                             {idx + 1}
                           </span>
-                          <span className="text-sm font-semibold text-white">
+                          <span className="text-sm font-semibold text-[var(--text-primary)]">
                             {TIEBREAK_LABELS[key]}
                           </span>
                         </div>
@@ -1178,7 +1256,7 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                             disabled={idx === 0}
                             onClick={() => moveTieBreak(idx, -1)}
                             aria-label={`Subir ${TIEBREAK_LABELS[key]}`}
-                            className="rounded-md border border-white/10 p-1 text-slate-300 hover:bg-white/10 disabled:opacity-30"
+                            className="rounded-md border border-[var(--border-subtle)] p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] disabled:opacity-30"
                           >
                             <ArrowUp className="h-3.5 w-3.5" />
                           </button>
@@ -1187,7 +1265,7 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                             disabled={idx === tieBreakOrder.length - 1}
                             onClick={() => moveTieBreak(idx, 1)}
                             aria-label={`Bajar ${TIEBREAK_LABELS[key]}`}
-                            className="rounded-md border border-white/10 p-1 text-slate-300 hover:bg-white/10 disabled:opacity-30"
+                            className="rounded-md border border-[var(--border-subtle)] p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] disabled:opacity-30"
                           >
                             <ArrowDown className="h-3.5 w-3.5" />
                           </button>
@@ -1208,20 +1286,20 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                 <h2
                   ref={headingRef}
                   tabIndex={-1}
-                  className="text-xl font-black text-white outline-none"
+                  className="font-display text-xl font-black text-[var(--text-primary)] outline-none"
                 >
-                  Paso 4 — Equipos y Personalización de Escudos
+                  Paso 4 — Equipos y Estudio Profesional de Escudos
                 </h2>
-                <p className="mt-1 text-sm text-slate-400">
-                  Personaliza el tag, paleta y escudo vectorial de cada equipo, o usa la carga
-                  instantánea con partidos iniciales.
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                  Diseña el escudo de cada club con 12 insignias heráldicas/esports, sube un
+                  logotipo personalizado o carga participantes de prueba en un clic.
                 </p>
               </div>
 
               <button
                 type="button"
                 onClick={handleAutocompleteDemo}
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-cyan-400/50 bg-cyan-500/15 px-4 py-2 text-xs font-extrabold text-cyan-200 shadow-lg shadow-cyan-500/10 transition hover:bg-cyan-500/25"
+                className="badge-open inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-xs font-extrabold transition hover:opacity-90"
               >
                 <Sparkles className="h-4 w-4" />
                 Autocompletar con equipos y partidos de prueba
@@ -1229,7 +1307,7 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
             </div>
 
             {autoSeedMatches && (
-              <div className="flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-200">
+              <div className="badge-live flex items-center justify-between rounded-xl border px-4 py-2.5 text-xs">
                 <span>
                   Al construir el torneo se generará el fixture automáticamente y se simularán
                   resultados iniciales para demostración inmediata.
@@ -1244,7 +1322,7 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
               </div>
             )}
 
-            <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-[#090D16] p-3.5">
+            <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5">
               <input
                 type="checkbox"
                 checked={configureLater}
@@ -1252,13 +1330,13 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                   setConfigureLater(e.target.checked);
                   if (e.target.checked) setAutoSeedMatches(false);
                 }}
-                className="h-4 w-4 accent-emerald-500"
+                className="h-4 w-4 accent-[#10B981]"
               />
               <div>
-                <span className="block text-sm font-bold text-white">
+                <span className="block text-sm font-bold text-[var(--text-primary)]">
                   Configurar inscripciones después de crear
                 </span>
-                <span className="text-xs text-slate-400">
+                <span className="text-xs text-[var(--text-secondary)]">
                   El torneo se creará vacío listo para recibir equipos desde su centro de gestión.
                 </span>
               </div>
@@ -1266,31 +1344,76 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
 
             {!configureLater && (
               <>
-                <div className="space-y-4 rounded-xl border border-white/10 bg-[#090D16] p-4">
-                  <div className="flex flex-wrap items-center gap-4">
-                    <TeamCrest
-                      tag={previewTag}
-                      primaryColor={newTeamPrimary}
-                      secondaryColor={newTeamSecondary}
-                      crestStyle={newTeamCrest}
-                      size={52}
-                    />
-                    <div className="grid flex-1 gap-3 sm:grid-cols-12">
+                <div className="grid gap-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 lg:grid-cols-12">
+                  {/* Left: Live Professional Crest Studio Preview */}
+                  <div className="flex flex-col items-center justify-between gap-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 lg:col-span-4">
+                    <div className="flex w-full items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                      <span>Preview en Vivo</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNewTeamPrimary(accentHex);
+                          setNewTeamSecondary("#0F172A");
+                          setNewTeamCrest("shield");
+                          setNewTeamIcon("phoenix");
+                          setNewTeamCustomLogo("");
+                        }}
+                        className="inline-flex items-center gap-1 text-[10px] font-bold text-[var(--accent-esports)] hover:underline"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        Reset
+                      </button>
+                    </div>
+
+                    <div className="relative flex w-full flex-col items-center justify-center rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-muted)] py-6">
+                      <TeamCrest
+                        tag={previewTag}
+                        primaryColor={newTeamPrimary}
+                        secondaryColor={newTeamSecondary}
+                        crestStyle={newTeamCrest}
+                        crestIcon={newTeamIcon}
+                        customLogoUrl={newTeamCustomLogo || undefined}
+                        size={96}
+                      />
+                      <span className="mt-3 font-display text-sm font-black uppercase tracking-wide text-[var(--text-primary)]">
+                        {newTeamName.trim() || "Nombre del Club"}
+                      </span>
+                      <span className="font-mono text-[10px] text-[var(--text-secondary)]">
+                        {newTeamCustomLogo
+                          ? "Logo Personalizado"
+                          : `${CREST_ICON_OPTIONS.find((o) => o.id === newTeamIcon)?.label ?? "Insignia"} · ${CREST_STYLE_LABELS[newTeamCrest]}`}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={participants.length >= maxParticipants || !newTeamName.trim()}
+                      onClick={handleAddParticipant}
+                      className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-[#FF6B2C] px-4 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#EA580C] disabled:opacity-40"
+                    >
+                      <Plus className="h-4 w-4" />
+                      Agregar Equipo ({participants.length}/{maxParticipants})
+                    </button>
+                  </div>
+
+                  {/* Right: Club Inputs, 12 Insignias Grid, Colors & Custom Upload */}
+                  <div className="space-y-4 lg:col-span-8">
+                    <div className="grid gap-3 sm:grid-cols-12">
                       <div className="sm:col-span-5">
-                        <label className="mb-1 block text-xs font-semibold text-slate-400">
-                          Nombre del equipo ({participants.length}/{maxParticipants})
+                        <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">
+                          Nombre del equipo *
                         </label>
                         <input
                           type="text"
                           value={newTeamName}
                           onChange={(e) => setNewTeamName(e.target.value)}
                           placeholder={category === "ESPORTS" ? "Ej. KRÜ Esports" : "Ej. Ingeniería FC"}
-                          className="min-h-10 w-full rounded-lg border border-white/15 bg-[#0F1623] px-3 text-sm text-white"
+                          className="min-h-10 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
                         />
                       </div>
                       <div className="sm:col-span-2">
-                        <label className="mb-1 block text-xs font-semibold text-slate-400">
-                          TAG (2-4)
+                        <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">
+                          SIGLA (2-4)
                         </label>
                         <input
                           type="text"
@@ -1298,11 +1421,11 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                           value={newTeamTag}
                           onChange={(e) => setNewTeamTag(e.target.value.toUpperCase())}
                           placeholder="KRU"
-                          className="min-h-10 w-full rounded-lg border border-white/15 bg-[#0F1623] px-3 text-sm font-bold uppercase text-white"
+                          className="min-h-10 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 font-mono text-sm font-bold uppercase text-[var(--text-primary)]"
                         />
                       </div>
                       <div className="sm:col-span-5">
-                        <label className="mb-1 block text-xs font-semibold text-slate-400">
+                        <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">
                           Roster inicial (coma)
                         </label>
                         <input
@@ -1310,57 +1433,103 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                           value={newTeamPlayers}
                           onChange={(e) => setNewTeamPlayers(e.target.value)}
                           placeholder={category === "ESPORTS" ? "keznit, Melser, Shyy" : "Carlos Ruiz, Mateo Díaz"}
-                          className="min-h-10 w-full rounded-lg border border-white/15 bg-[#0F1623] px-3 text-sm text-white"
+                          className="min-h-10 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)]"
                         />
                       </div>
                     </div>
-                  </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-3">
-                    <div className="flex flex-wrap items-center gap-4">
-                      <label className="flex items-center gap-2 text-xs font-semibold text-slate-300">
-                        Color Primario
-                        <input
-                          type="color"
-                          value={newTeamPrimary}
-                          onChange={(e) => setNewTeamPrimary(e.target.value)}
-                          className="h-8 w-10 cursor-pointer rounded border border-white/20 bg-transparent"
-                        />
-                      </label>
-                      <label className="flex items-center gap-2 text-xs font-semibold text-slate-300">
-                        Color Secundario
-                        <input
-                          type="color"
-                          value={newTeamSecondary}
-                          onChange={(e) => setNewTeamSecondary(e.target.value)}
-                          className="h-8 w-10 cursor-pointer rounded border border-white/20 bg-transparent"
-                        />
-                      </label>
-                      <label className="flex items-center gap-2 text-xs font-semibold text-slate-300">
-                        Estilo de Escudo
-                        <select
-                          value={newTeamCrest}
-                          onChange={(e) => setNewTeamCrest(e.target.value as CrestStyle)}
-                          className="min-h-9 rounded-lg border border-white/15 bg-[#0F1623] px-2.5 text-xs text-white"
-                        >
-                          {(Object.keys(CREST_STYLE_LABELS) as CrestStyle[]).map((st) => (
-                            <option key={st} value={st}>
-                              {CREST_STYLE_LABELS[st]}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
+                    {/* Selector of 12 Real Insignias */}
+                    <div>
+                      <span className="mb-2 block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                        12 Insignias Oficiales de Club
+                      </span>
+                      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                        {CREST_ICON_OPTIONS.map((opt) => {
+                          const selected = newTeamIcon === opt.id && !newTeamCustomLogo;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => {
+                                setNewTeamIcon(opt.id);
+                                setNewTeamCustomLogo("");
+                              }}
+                              className={`flex flex-col items-center justify-center gap-1 rounded-lg border p-2 text-center transition ${
+                                selected
+                                  ? "border-[#FF6B2C] bg-[#FF6B2C]/15 text-[var(--text-primary)]"
+                                  : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]"
+                              }`}
+                            >
+                              <svg viewBox="0 0 64 64" className="h-7 w-7" aria-hidden="true">
+                                <rect x="6" y="6" width="52" height="52" rx="12" fill={newTeamSecondary} />
+                                {renderInsigniaGlyph(opt.id, "#F8FAFC")}
+                              </svg>
+                              <span className="truncate text-[10px] font-bold">{opt.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
 
-                    <button
-                      type="button"
-                      disabled={participants.length >= maxParticipants || !newTeamName.trim()}
-                      onClick={handleAddParticipant}
-                      className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-emerald-500 px-4 text-xs font-extrabold text-slate-950 disabled:opacity-40"
-                    >
-                      <Plus className="h-4 w-4" />
-                      Agregar Equipo
-                    </button>
+                    {/* Colors, Frame Style & Custom Logo URL/Upload */}
+                    <div className="grid gap-3 border-t border-[var(--border-subtle)] pt-3 sm:grid-cols-3">
+                      <div className="flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
+                        <span className="text-xs font-semibold text-[var(--text-secondary)]">Primario</span>
+                        <input
+                          type="color"
+                          aria-label="Color Primario"
+                          value={newTeamPrimary}
+                          onChange={(e) => setNewTeamPrimary(e.target.value)}
+                          className="h-7 w-9 cursor-pointer rounded border border-[var(--border-subtle)] bg-transparent"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
+                        <span className="text-xs font-semibold text-[var(--text-secondary)]">Secundario</span>
+                        <input
+                          type="color"
+                          aria-label="Color Secundario"
+                          value={newTeamSecondary}
+                          onChange={(e) => setNewTeamSecondary(e.target.value)}
+                          className="h-7 w-9 cursor-pointer rounded border border-[var(--border-subtle)] bg-transparent"
+                        />
+                      </div>
+                      <select
+                        aria-label="Forma del Escudo"
+                        value={newTeamCrest}
+                        onChange={(e) => setNewTeamCrest(e.target.value as CrestStyle)}
+                        className="min-h-10 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs font-semibold text-[var(--text-primary)]"
+                      >
+                        {(Object.keys(CREST_STYLE_LABELS) as CrestStyle[]).map((st) => (
+                          <option key={st} value={st}>
+                            {CREST_STYLE_LABELS[st]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Custom Logo URL + FileReader Upload */}
+                    <div className="grid gap-2.5 sm:grid-cols-12">
+                      <div className="relative sm:col-span-8">
+                        <Link2 className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+                        <input
+                          type="url"
+                          value={newTeamCustomLogo.startsWith("data:") ? "" : newTeamCustomLogo}
+                          onChange={(e) => setNewTeamCustomLogo(e.target.value)}
+                          placeholder="Pegar URL de logo PNG/SVG personalizado (opcional)"
+                          className="min-h-10 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-8 pr-3 text-xs text-[var(--text-primary)]"
+                        />
+                      </div>
+                      <label className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs font-bold text-[var(--text-primary)] transition hover:border-[var(--accent-esports)] hover:text-[var(--accent-esports)] sm:col-span-4">
+                        <Upload className="h-3.5 w-3.5" />
+                        <span>Subir PNG / SVG</span>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/svg+xml,image/webp"
+                          onChange={handleLogoFileUpload}
+                          className="sr-only"
+                        />
+                      </label>
+                    </div>
                   </div>
                 </div>
 
@@ -1369,26 +1538,28 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                     {participants.map((p, idx) => (
                       <div
                         key={p.id}
-                        className="flex items-center justify-between rounded-xl border border-white/10 bg-[#090D16] px-3.5 py-2.5"
+                        className="flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2.5"
                       >
-                        <div className="flex items-center gap-3 min-w-0">
+                        <div className="flex min-w-0 items-center gap-3">
                           <TeamCrest
                             tag={p.tag}
                             primaryColor={p.primaryColor}
                             secondaryColor={p.secondaryColor}
                             crestStyle={p.crestStyle}
-                            size={34}
+                            crestIcon={p.crestIcon}
+                            customLogoUrl={p.customLogoUrl}
+                            size={36}
                           />
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <span className="text-[11px] font-bold text-slate-400 tabular-nums">
+                              <span className="font-mono text-[11px] font-bold text-[var(--text-secondary)] tabular-nums">
                                 #{idx + 1}
                               </span>
-                              <span className="truncate text-sm font-bold text-white">
+                              <span className="truncate text-sm font-bold text-[var(--text-primary)]">
                                 {p.name}
                               </span>
                             </div>
-                            <p className="truncate text-[11px] text-slate-400">
+                            <p className="truncate text-[11px] text-[var(--text-secondary)]">
                               {p.players.length > 0 ? p.players.join(", ") : "Sin roster"}
                             </p>
                           </div>
@@ -1399,7 +1570,7 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                             setParticipants((prev) => prev.filter((item) => item.id !== p.id))
                           }
                           aria-label={`Eliminar ${p.name}`}
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/15 hover:text-rose-300"
+                          className="rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-rose-500/15 hover:text-rose-500"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -1419,11 +1590,11 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                 <h2
                   ref={headingRef}
                   tabIndex={-1}
-                  className="text-xl font-black text-white outline-none"
+                  className="font-display text-xl font-black text-[var(--text-primary)] outline-none"
                 >
                   Paso 5 — Revisión y Construcción
                 </h2>
-                <p className="mt-1 text-sm text-slate-400">
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">
                   Verifica la ficha técnica y el diagnóstico de{" "}
                   <code>TournamentConfigValidator</code> antes de instanciar.
                 </p>
@@ -1432,63 +1603,63 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-3 rounded-xl border border-white/10 bg-[#090D16] p-5 text-sm">
-                <div className="flex items-center gap-3 border-b border-white/10 pb-3">
-                  <DisciplineLogo disciplineId={disciplineId} size={36} />
+              <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 text-sm">
+                <div className="flex items-center gap-3 border-b border-[var(--border-subtle)] pb-3">
+                  <DisciplineLogo disciplineId={disciplineId} size={38} />
                   <div>
-                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--text-secondary)]">
                       Ficha Técnica del Torneo
                     </h3>
-                    <p className="font-bold text-white">{name || "Sin nombre"}</p>
+                    <p className="font-display font-bold text-[var(--text-primary)]">{name || "Sin nombre"}</p>
                   </div>
                 </div>
                 <dl className="space-y-2 tabular-nums">
                   <div className="flex justify-between gap-2">
-                    <dt className="text-slate-400">Organizador:</dt>
-                    <dd className="font-semibold text-slate-200">{organizer || "—"}</dd>
+                    <dt className="text-[var(--text-secondary)]">Organizador:</dt>
+                    <dd className="font-semibold text-[var(--text-primary)]">{organizer || "—"}</dd>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <dt className="text-slate-400">Disciplina:</dt>
+                    <dt className="text-[var(--text-secondary)]">Disciplina:</dt>
                     <dd className="font-bold" style={{ color: accentHex }}>
                       {meta.name}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <dt className="text-slate-400">Formato:</dt>
-                    <dd className="font-semibold text-white">
+                    <dt className="text-[var(--text-secondary)]">Formato:</dt>
+                    <dd className="font-semibold text-[var(--text-primary)]">
                       {TOURNAMENT_FORMAT_LABELS[format]}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <dt className="text-slate-400">Series:</dt>
-                    <dd className="font-semibold text-white">
+                    <dt className="text-[var(--text-secondary)]">Series:</dt>
+                    <dd className="font-semibold text-[var(--text-primary)]">
                       {SERIES_FORMAT_LABELS[seriesFormat]}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <dt className="text-slate-400">Capacidad:</dt>
-                    <dd className="font-semibold text-white">
+                    <dt className="text-[var(--text-secondary)]">Capacidad:</dt>
+                    <dd className="font-mono font-semibold text-[var(--text-primary)]">
                       {minParticipants} – {maxParticipants} participantes
                     </dd>
                   </div>
                   {category === "ESPORTS" && mapPool.length > 0 && (
                     <div className="flex justify-between gap-2">
-                      <dt className="text-slate-400">Map Pool:</dt>
-                      <dd className="text-right text-xs font-semibold text-slate-200">
+                      <dt className="text-[var(--text-secondary)]">Map Pool:</dt>
+                      <dd className="text-right text-xs font-semibold text-[var(--text-primary)]">
                         {mapPool.join(", ")}
                       </dd>
                     </div>
                   )}
                   <div className="flex justify-between gap-2">
-                    <dt className="text-slate-400">Puntuación:</dt>
-                    <dd className="font-semibold text-emerald-300">
+                    <dt className="text-[var(--text-secondary)]">Puntuación:</dt>
+                    <dd className="font-semibold text-[var(--accent-live)]">
                       {SCORING_DETAILS[scoringStrategyKey].label}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <dt className="text-slate-400">Inscritos iniciales:</dt>
-                    <dd className="inline-flex items-center gap-1 font-semibold text-white">
-                      <Users className="h-3.5 w-3.5 text-emerald-400" />
+                    <dt className="text-[var(--text-secondary)]">Inscritos iniciales:</dt>
+                    <dd className="inline-flex items-center gap-1 font-mono font-semibold text-[var(--text-primary)]">
+                      <Users className="h-3.5 w-3.5 text-[var(--accent-live)]" />
                       {configureLater ? 0 : participants.length}
                     </dd>
                   </div>
@@ -1498,37 +1669,31 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
               <div className="space-y-4">
                 <div
                   className={`rounded-xl border p-5 ${
-                    validation.valid
-                      ? "border-emerald-500/40 bg-emerald-500/10"
-                      : "border-rose-500/40 bg-rose-500/10"
+                    validation.valid ? "badge-live" : "badge-match-live"
                   }`}
                 >
                   <div className="flex items-center gap-2 font-bold">
                     {validation.valid ? (
                       <>
-                        <CheckCircle2 className="h-5 w-5 text-emerald-400" />
-                        <span className="text-emerald-200">
-                          Validación de Dominio Aprobada
-                        </span>
+                        <CheckCircle2 className="h-5 w-5" />
+                        <span>Validación de Dominio Aprobada</span>
                       </>
                     ) : (
                       <>
-                        <AlertTriangle className="h-5 w-5 text-rose-400" />
-                        <span className="text-rose-200">
-                          Configuración Incompleta o Incompatible
-                        </span>
+                        <AlertTriangle className="h-5 w-5" />
+                        <span>Configuración Incompleta o Incompatible</span>
                       </>
                     )}
                   </div>
 
                   {validation.valid ? (
-                    <p className="mt-2 text-xs text-emerald-100/80">
+                    <p className="mt-2 text-xs opacity-90">
                       <code>TournamentConfigValidator</code> verificó coherencia entre
                       disciplina, formato, capacidad, series y estrategias. Listo para
                       ejecutar <code>TournamentBuilder.build()</code>.
                     </p>
                   ) : (
-                    <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-rose-200">
+                    <ul className="mt-2 list-disc space-y-1 pl-4 text-xs">
                       {validation.errors.map((err, i) => (
                         <li key={i}>{err}</li>
                       ))}
@@ -1536,18 +1701,18 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
                   )}
                 </div>
 
-                <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-[#090D16] p-4">
+                <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4">
                   <input
                     type="checkbox"
                     checked={openRegistrationAfterBuild}
                     onChange={(e) => setOpenRegistrationAfterBuild(e.target.checked)}
-                    className="h-4 w-4 accent-emerald-500"
+                    className="h-4 w-4 accent-[#10B981]"
                   />
                   <div>
-                    <span className="block text-sm font-bold text-white">
+                    <span className="block text-sm font-bold text-[var(--text-primary)]">
                       Abrir inscripciones automáticamente tras construir
                     </span>
-                    <span className="text-xs text-slate-400">
+                    <span className="text-xs text-[var(--text-secondary)]">
                       Inicia en Borrador (DraftState) y pasa a Inscripciones Abiertas.
                     </span>
                   </div>
@@ -1560,18 +1725,18 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
         {submitError && (
           <div
             role="alert"
-            className="mt-6 rounded-xl border border-rose-500/40 bg-rose-500/15 px-4 py-3 text-xs font-semibold text-rose-200"
+            className="badge-match-live mt-6 rounded-xl border px-4 py-3 text-xs font-semibold"
           >
             {submitError}
           </div>
         )}
 
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-5">
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-5">
           <button
             type="button"
             disabled={step === 0}
             onClick={() => moveStep(step - 1)}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/15 bg-[#090D16] px-4 py-2 text-xs font-bold text-slate-200 hover:border-white/30 disabled:opacity-40"
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2 text-xs font-bold text-[var(--text-primary)] hover:border-[var(--border-strong)] disabled:opacity-40"
           >
             <ArrowLeft className="h-4 w-4" />
             Anterior
@@ -1581,7 +1746,7 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
             <button
               type="button"
               onClick={() => moveStep(step + 1)}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-5 py-2 text-xs font-extrabold text-slate-950 hover:bg-slate-200"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#FF6B2C] px-5 py-2 text-xs font-extrabold text-white hover:bg-[#EA580C]"
             >
               Siguiente
               <ArrowRight className="h-4 w-4" />
@@ -1591,7 +1756,7 @@ export function TournamentWizard({ container, role }: TournamentWizardProps) {
               type="button"
               disabled={!validation.valid || submitting}
               onClick={handleBuildTournament}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-500 px-6 py-2.5 text-sm font-black text-slate-950 shadow-lg shadow-emerald-500/20 hover:bg-emerald-400 disabled:opacity-40"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#FF6B2C] px-6 py-2.5 text-sm font-black text-white shadow-lg shadow-[#FF6B2C]/20 hover:bg-[#EA580C] disabled:opacity-40"
             >
               <Trophy className="h-4 w-4" />
               {submitting ? "Construyendo..." : "Construir Torneo"}

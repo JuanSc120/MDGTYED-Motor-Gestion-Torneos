@@ -1,19 +1,33 @@
 "use client";
 
-import React from "react";
+import React, { Suspense } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+import { TournamentFormat } from "@/domain/entities/types";
 import { PatternBadge } from "@/components/branding/PatternBadge";
 import { Navbar } from "@/app/components/Navbar";
 import { TournamentWizard } from "@/app/components/TournamentWizard";
 import { useActiveRole, useMdgtyedContainer } from "@/app/components/useMdgtyedStore";
 
-export default function CreateTournamentPage() {
+const VALID_FORMATS: readonly TournamentFormat[] = [
+  "ROUND_ROBIN",
+  "SINGLE_ELIMINATION",
+  "DOUBLE_ELIMINATION",
+  "SWISS_STAGE",
+  "GROUPS_PLAYOFFS",
+];
+
+function CreateTournamentContent() {
   const [role, setRole] = useActiveRole();
   const { container } = useMdgtyedContainer();
+  const searchParams = useSearchParams();
+  const formatParam = searchParams.get("format") as TournamentFormat | null;
+  const initialFormat =
+    formatParam && VALID_FORMATS.includes(formatParam) ? formatParam : undefined;
 
   return (
-    <div className="min-h-screen bg-[#090D16] text-slate-100">
+    <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)] transition-colors duration-200">
       <Navbar role={role} onRoleChange={setRole} showCreateButton={false} />
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
@@ -21,14 +35,14 @@ export default function CreateTournamentPage() {
           <div>
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-400 hover:text-emerald-300"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--accent-esports)]"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              Volver al Dashboard
+              Volver al Hub Competitivo
             </Link>
             <div className="mt-2 flex flex-wrap items-center gap-2.5">
-              <h1 className="text-2xl font-black tracking-tight text-white">
-                Asistente de Creación de Torneo
+              <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+                Asistente Modular de Torneo
               </h1>
               <PatternBadge pattern="Builder" />
             </div>
@@ -36,11 +50,29 @@ export default function CreateTournamentPage() {
         </div>
 
         {!container ? (
-          <div className="h-96 animate-pulse rounded-2xl border border-[#243047] bg-[#111827]" />
+          <div className="h-96 animate-pulse rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]" />
         ) : (
-          <TournamentWizard container={container} role={role} />
+          <TournamentWizard
+            container={container}
+            role={role}
+            initialFormat={initialFormat}
+          />
         )}
       </main>
     </div>
+  );
+}
+
+export default function CreateTournamentPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[var(--bg-app)] p-8">
+          <div className="mx-auto h-96 max-w-6xl animate-pulse rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]" />
+        </div>
+      }
+    >
+      <CreateTournamentContent />
+    </Suspense>
   );
 }
