@@ -70,6 +70,9 @@ export function useMdgtyedContainer(): {
           isPublished: t.getIsPublished(),
           participantCount: t.getParticipants().length,
           maxParticipants: t.capacity.max,
+          dateRange: t.disciplineConfig?.dateRange,
+          location: t.disciplineConfig?.location,
+          prizePool: t.disciplineConfig?.prizePool,
         }));
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps

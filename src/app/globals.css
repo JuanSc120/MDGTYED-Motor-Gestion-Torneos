@@ -1,21 +1,74 @@
 @import "tailwindcss";
 
-:root {
-  --surface: #090d16;
-  --surface-card: #0f1623;
-  --surface-elevated: #131b2e;
-  --text-primary: #f1f5f9;
-  --text-muted: #94a3b8;
-  --accent: #10b981;
-  --accent-strong: #34d399;
-  --border-subtle: rgba(255, 255, 255, 0.1);
+:root,
+:root[data-theme="dark"] {
+  --bg-app: #0b0e14;
+  --bg-surface: #131720;
+  --bg-elevated: #1a202c;
+  --bg-muted: #0f141e;
+  --border-subtle: #262f40;
+  --border-strong: #384661;
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --accent-primary: #ff6b2c;
+  --accent-primary-hover: #ff7f47;
+  --accent-live: #10b981;
+  --accent-esports: #06b6d4;
+  --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.28);
+  --connector-inactive: #262f40;
+  --winner-row-bg: rgba(6, 182, 212, 0.12);
+  --winner-row-border: rgba(6, 182, 212, 0.45);
+  --surface: var(--bg-app);
+  --surface-card: var(--bg-surface);
+  --surface-elevated: var(--bg-elevated);
+  --table-row-hover: #1a202c;
+  --table-divider: #1e2636;
+  --table-body-text: #cbd5e1;
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --bg-app: #f4f6f9;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f8fafc;
+  --bg-muted: #f1f5f9;
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --accent-primary: #ea580c;
+  --accent-primary-hover: #c2410c;
+  --accent-live: #059669;
+  --accent-esports: #0284c7;
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.08);
+  --connector-inactive: #cbd5e1;
+  --winner-row-bg: rgba(2, 132, 199, 0.1);
+  --winner-row-border: rgba(2, 132, 199, 0.45);
+  --surface: var(--bg-app);
+  --surface-card: var(--bg-surface);
+  --surface-elevated: var(--bg-elevated);
+  --table-row-hover: #f1f5f9;
+  --table-divider: #e2e8f0;
+  --table-body-text: #334155;
+  color-scheme: light;
 }
 
 body {
-  background-color: var(--surface);
+  background-color: var(--bg-app);
   color: var(--text-primary);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
   line-height: 1.5;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+.font-display {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+}
+
+.font-mono {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
 .tabular-nums {
@@ -23,19 +76,98 @@ body {
 }
 
 :is(a, button, input, select, textarea, [tabindex]):focus-visible {
-  outline: 2px solid #38bdf8;
+  outline: 2px solid var(--accent-esports);
   outline-offset: 2px;
 }
 
-/* Responsive competitive data table */
+/* High-contrast theme-aware status pills */
+.badge-draft {
+  border-color: rgba(100, 116, 139, 0.45);
+  background-color: rgba(100, 116, 139, 0.14);
+  color: #cbd5e1;
+}
+:root[data-theme="light"] .badge-draft {
+  background-color: #f1f5f9;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+
+.badge-open {
+  border-color: rgba(6, 182, 212, 0.4);
+  background-color: rgba(6, 182, 212, 0.14);
+  color: #67e8f9;
+}
+:root[data-theme="light"] .badge-open {
+  border-color: #bae6fd;
+  background-color: #e0f2fe;
+  color: #0369a1;
+}
+
+.badge-live {
+  border-color: rgba(16, 185, 129, 0.45);
+  background-color: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+}
+:root[data-theme="light"] .badge-live {
+  border-color: #a7f3d0;
+  background-color: #ecfdf5;
+  color: #047857;
+}
+
+.badge-paused {
+  border-color: rgba(245, 158, 11, 0.45);
+  background-color: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+}
+:root[data-theme="light"] .badge-paused {
+  border-color: #fde68a;
+  background-color: #fffbeb;
+  color: #b45309;
+}
+
+.badge-finalized {
+  border-color: rgba(168, 85, 247, 0.45);
+  background-color: rgba(168, 85, 247, 0.16);
+  color: #d8b4fe;
+}
+:root[data-theme="light"] .badge-finalized {
+  border-color: #e9d5ff;
+  background-color: #f3e8ff;
+  color: #6b21a8;
+}
+
+.badge-match-live {
+  border-color: rgba(244, 63, 94, 0.5);
+  background-color: rgba(244, 63, 94, 0.18);
+  color: #fda4af;
+}
+:root[data-theme="light"] .badge-match-live {
+  border-color: #fecdd3;
+  background-color: #ffe4e6;
+  color: #be123c;
+}
+
+.badge-match-suspended {
+  border-color: rgba(255, 107, 44, 0.5);
+  background-color: rgba(255, 107, 44, 0.16);
+  color: #fdba74;
+}
+:root[data-theme="light"] .badge-match-suspended {
+  border-color: #fed7aa;
+  background-color: #ffedd5;
+  color: #c2410c;
+}
+
+/* Responsive competitive data table (Dark & Light Broadcast) */
 .table-wrapper {
   overflow: auto;
   max-inline-size: 100%;
   max-block-size: min(560px, 75vh);
   container-type: inline-size;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--border-subtle);
   border-radius: 0.75rem;
-  background: var(--surface-card);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
 }
 
 .standings-table {
@@ -50,13 +182,14 @@ body {
   position: sticky;
   inset-block-start: 0;
   z-index: 2;
-  background: #131b2e;
-  color: #cbd5e1;
-  border-block-end: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  border-block-end: 1px solid var(--border-subtle);
   padding: 0.75rem 0.875rem;
   text-align: start;
+  font-family: var(--font-mono), monospace;
   font-size: 0.7rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -66,25 +199,25 @@ body {
   position: sticky;
   inset-inline-start: 0;
   z-index: 1;
-  background: var(--surface-card);
-  border-block-end: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--bg-surface);
+  border-block-end: 1px solid var(--table-divider);
   padding: 0.75rem 0.875rem;
   text-align: start;
   font-weight: 600;
-  color: #f8fafc;
+  color: var(--text-primary);
   white-space: nowrap;
 }
 
 .standings-table tbody td {
-  border-block-end: 1px solid rgba(255, 255, 255, 0.06);
+  border-block-end: 1px solid var(--table-divider);
   padding: 0.75rem 0.875rem;
-  color: #cbd5e1;
+  color: var(--table-body-text);
   white-space: nowrap;
 }
 
 .standings-table tbody tr:hover th,
 .standings-table tbody tr:hover td {
-  background: #131b2e;
+  background: var(--table-row-hover);
 }
 
 @container (width < 600px) {
@@ -103,7 +236,7 @@ body {
 
   .standings-table tbody tr {
     margin-block-end: 0.75rem;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid var(--border-subtle);
     border-radius: 0.5rem;
     overflow: hidden;
   }
@@ -112,7 +245,7 @@ body {
     position: sticky;
     inset-block-start: 0;
     z-index: 2;
-    background: #131b2e;
+    background: var(--bg-elevated);
   }
 
   .standings-table tbody td {
@@ -125,7 +258,14 @@ body {
   .standings-table tbody td::before {
     content: attr(data-label) ": ";
     font-weight: 600;
-    color: var(--text-muted);
+    color: var(--text-secondary);
+  }
+}
+
+@media (forced-colors: active) {
+  .standings-table tbody tr,
+  .table-wrapper {
+    border: 1px solid CanvasText;
   }
 }
 

@@ -30,6 +30,9 @@ export interface TournamentSummary {
   isPublished: boolean;
   participantCount: number;
   maxParticipants: number;
+  dateRange?: string;
+  location?: string;
+  prizePool?: string;
 }
 
 export interface EngineViewPayload {
@@ -54,23 +57,23 @@ export const STATUS_BADGES: Record<
 > = {
   DRAFT: {
     label: "Borrador",
-    className: "border-slate-600/60 bg-slate-800/80 text-slate-200",
+    className: "badge-draft",
   },
   REGISTRATION_OPEN: {
     label: "Inscripciones Abiertas",
-    className: "border-sky-500/40 bg-sky-500/15 text-sky-300",
+    className: "badge-open",
   },
   IN_PROGRESS: {
     label: "En Curso",
-    className: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
+    className: "badge-live",
   },
   PAUSED: {
     label: "Pausado",
-    className: "border-amber-500/40 bg-amber-500/15 text-amber-300",
+    className: "badge-paused",
   },
   FINALIZED: {
     label: "Finalizado",
-    className: "border-purple-500/40 bg-purple-500/15 text-purple-300",
+    className: "badge-finalized",
   },
 };
 
@@ -80,23 +83,23 @@ export const MATCH_STATUS_BADGES: Record<
 > = {
   SCHEDULED: {
     label: "Programado",
-    className: "border-slate-600/50 bg-slate-800 text-slate-300",
+    className: "badge-draft",
   },
   LIVE: {
     label: "En Vivo",
-    className: "border-rose-500/50 bg-rose-500/20 text-rose-300",
+    className: "badge-match-live",
   },
   HALFTIME: {
     label: "Descanso / Mapa",
-    className: "border-amber-500/50 bg-amber-500/20 text-amber-300",
+    className: "badge-paused",
   },
   SUSPENDED: {
     label: "Suspendido",
-    className: "border-orange-500/50 bg-orange-500/20 text-orange-300",
+    className: "badge-match-suspended",
   },
   FINISHED: {
     label: "Finalizado",
-    className: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
+    className: "badge-live",
   },
 };
 
