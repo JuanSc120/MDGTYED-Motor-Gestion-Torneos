@@ -24,7 +24,7 @@ export function PatternBadge({ pattern, className = "" }: PatternBadgeProps) {
   return (
     <span
       title={PATTERN_TOOLTIPS[pattern]}
-      className={`inline-flex cursor-help items-center rounded border border-white/15 bg-white/5 px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wide text-slate-300 transition hover:border-cyan-400/50 hover:text-cyan-200 ${className}`}
+      className={`inline-flex cursor-help items-center rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wide text-[var(--text-secondary)] transition hover:border-[var(--accent-esports)] hover:text-[var(--accent-esports)] ${className}`}
     >
       [{pattern}]
     </span>
