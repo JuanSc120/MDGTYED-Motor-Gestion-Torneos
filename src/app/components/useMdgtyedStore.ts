@@ -1,155 +1,217 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { AuthSession, SafeUser } from "@/domain/auth";
-import { UserRole } from "@/domain/entities/types";
-import { getClientMdgtyedContainer, MdgtyedContainer } from "@/infrastructure/MdgtyedContainer";
-import { InMemoryTournamentRepository } from "@/infrastructure/repositories/InMemoryTournamentRepository";
-import {
-  SESSION_STORAGE_KEY,
-  USERS_STORAGE_KEY,
-} from "@/infrastructure/repositories/LocalStorageAuthRepository";
+import type { UserRole } from "@/domain/entities/types";
+import type { SerializedTournament } from "@/infrastructure/repositories/InMemoryTournamentRepository";
 import type { TournamentSummary } from "./types";
 
 export const AUTH_CHANGED_EVENT = "mdgtyed:auth-changed";
+
+export type AppSessionRole = "ORGANIZER" | "SCOREKEEPER" | "SPECTATOR";
+
+export interface AuthenticatedApiUser {
+  id: string;
+  name: string;
+  email: string;
+  role: AppSessionRole;
+  twoFactorEnabled: boolean;
+  createdAt?: string;
+}
 
 export function notifyAuthChanged(): void {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new CustomEvent(AUTH_CHANGED_EVENT));
 }
 
-export function useMdgtyedContainer(): {
-  container: MdgtyedContainer | null;
-  revision: number;
-  refresh: () => void;
-  listSummaries: (viewerRole: UserRole) => TournamentSummary[];
-  getSerialized: (id: string) => ReturnType<typeof InMemoryTournamentRepository.serialize> | null;
-} {
-  const [container, setContainer] = useState<MdgtyedContainer | null>(null);
-  const [revision, setRevision] = useState(0);
-
-  useEffect(() => {
-    setContainer(getClientMdgtyedContainer());
-
-    const onSync = () => setRevision((r) => r + 1);
-    const onStorage = (e: StorageEvent) => {
-      if (
-        e.key === SESSION_STORAGE_KEY ||
-        e.key === USERS_STORAGE_KEY ||
-        e.key === "mdgtyed_tournaments_v4" ||
-        e.key === "mdgtyed_audit_v4"
-      ) {
-        setRevision((r) => r + 1);
-      }
-    };
-
-    window.addEventListener(AUTH_CHANGED_EVENT, onSync);
-    window.addEventListener("storage", onStorage);
-    return () => {
-      window.removeEventListener(AUTH_CHANGED_EVENT, onSync);
-      window.removeEventListener("storage", onStorage);
-    };
-  }, []);
-
-  const refresh = useCallback(() => {
-    setRevision((r) => r + 1);
-  }, []);
-
-  const listSummaries = useCallback(
-    (viewerRole: UserRole): TournamentSummary[] => {
-      if (!container) return [];
-      return container.tournamentService
-        .listTournaments({ viewerRole })
-        .map((t) => ({
-          id: t.id,
-          name: t.name,
-          organizer: t.organizer,
-          category: t.category,
-          disciplineId: t.disciplineId,
-          modality: t.modality,
-          format: t.format,
-          seriesFormat: t.seriesFormat,
-          status: t.getStatus(),
-          isPublished: t.getIsPublished(),
-          participantCount: t.getParticipants().length,
-          maxParticipants: t.capacity.max,
-          dateRange: t.disciplineConfig?.dateRange,
-          location: t.disciplineConfig?.location,
-          prizePool: t.disciplineConfig?.prizePool,
-        }));
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [container, revision]
-  );
-
-  const getSerialized = useCallback(
-    (id: string) => {
-      if (!container) return null;
-      const found = container.tournamentRepo.findById(id);
-      return found ? InMemoryTournamentRepository.serialize(found) : null;
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [container, revision]
-  );
-
-  return { container, revision, refresh, listSummaries, getSerialized };
+function toUiRole(role?: string | null): UserRole {
+  if (role === "ORGANIZER") return "ORGANIZER";
+  if (role === "SCOREKEEPER" || role === "REFEREE") return "REFEREE";
+  return "SPECTATOR";
 }
 
 export function useAuthSession(): {
-  container: MdgtyedContainer | null;
-  session: AuthSession | null;
-  user: SafeUser | null;
+  user: AuthenticatedApiUser | null;
+  session: {
+    userId: string;
+    role: UserRole;
+    appRole: AppSessionRole;
+    twoFactorVerified: boolean;
+  } | null;
   role: UserRole;
+  appRole: AppSessionRole;
   actorName: string;
   ready: boolean;
   refreshAuth: () => void;
-  logout: () => void;
+  logout: () => Promise<void>;
 } {
-  const { container, revision, refresh } = useMdgtyedContainer();
-  const [session, setSession] = useState<AuthSession | null>(null);
-  const [user, setUser] = useState<SafeUser | null>(null);
+  const [user, setUser] = useState<AuthenticatedApiUser | null>(null);
+  const [twoFactorVerified, setTwoFactorVerified] = useState(false);
   const [ready, setReady] = useState(false);
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
-    if (!container) return;
-    const active = container.authService.getActiveSession();
-    if (active) {
-      setSession(active.session);
-      setUser(active.user);
-    } else {
-      setSession(null);
-      setUser(null);
-    }
-    setReady(true);
-  }, [container, revision]);
+    let active = true;
+    const loadSession = async () => {
+      try {
+        const res = await fetch("/api/auth/me", {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+        });
+        if (!res.ok) {
+          if (active) {
+            setUser(null);
+            setTwoFactorVerified(false);
+          }
+          return;
+        }
+        const data = (await res.json()) as {
+          authenticated?: boolean;
+          twoFactorVerified?: boolean;
+          user?: AuthenticatedApiUser | null;
+        };
+        if (active) {
+          if (data.authenticated && data.user) {
+            setUser(data.user);
+            setTwoFactorVerified(Boolean(data.twoFactorVerified ?? true));
+          } else {
+            setUser(null);
+            setTwoFactorVerified(false);
+          }
+        }
+      } catch {
+        if (active) {
+          setUser(null);
+          setTwoFactorVerified(false);
+        }
+      } finally {
+        if (active) {
+          setReady(true);
+        }
+      }
+    };
+
+    void loadSession();
+
+    const onSync = () => setTick((t) => t + 1);
+    window.addEventListener(AUTH_CHANGED_EVENT, onSync);
+    return () => {
+      active = false;
+      window.removeEventListener(AUTH_CHANGED_EVENT, onSync);
+    };
+  }, [tick]);
 
   const refreshAuth = useCallback(() => {
-    refresh();
+    setTick((t) => t + 1);
     notifyAuthChanged();
-  }, [refresh]);
+  }, []);
 
-  const logout = useCallback(() => {
-    if (!container) return;
-    container.authService.logout();
-    setSession(null);
+  const logout = useCallback(async () => {
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "include",
+      });
+    } catch {
+      // Ignorar fallo de red al limpiar sesión local
+    }
     setUser(null);
-    refresh();
+    setTwoFactorVerified(false);
+    setTick((t) => t + 1);
     notifyAuthChanged();
-  }, [container, refresh]);
+  }, []);
 
-  const role: UserRole = session?.role ?? "SPECTATOR";
+  const appRole: AppSessionRole = user?.role ?? "SPECTATOR";
+  const role: UserRole = toUiRole(appRole);
   const actorName = user?.name ?? "Visitante";
+  const session = user
+    ? {
+        userId: user.id,
+        role,
+        appRole,
+        twoFactorVerified,
+      }
+    : null;
 
   return {
-    container,
-    session,
     user,
+    session,
     role,
+    appRole,
     actorName,
     ready,
     refreshAuth,
     logout,
   };
+}
+
+export function useTournamentsFeed(): {
+  loading: boolean;
+  tournaments: SerializedTournament[];
+  summaries: TournamentSummary[];
+  refresh: () => void;
+} {
+  const [tournaments, setTournaments] = useState<SerializedTournament[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [revision, setRevision] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      setLoading(true);
+      try {
+        const res = await fetch("/api/tournaments", {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          tournaments?: SerializedTournament[];
+        };
+        if (active && Array.isArray(data.tournaments)) {
+          setTournaments(data.tournaments);
+        }
+      } catch {
+        // Ignore gracefully
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    void load();
+
+    const onAuthChanged = () => setRevision((r) => r + 1);
+    window.addEventListener(AUTH_CHANGED_EVENT, onAuthChanged);
+    return () => {
+      active = false;
+      window.removeEventListener(AUTH_CHANGED_EVENT, onAuthChanged);
+    };
+  }, [revision]);
+
+  const refresh = useCallback(() => {
+    setRevision((r) => r + 1);
+  }, []);
+
+  const summaries: TournamentSummary[] = tournaments.map((t) => ({
+    id: t.id,
+    name: t.name,
+    organizer: t.organizer,
+    category: t.category,
+    disciplineId: t.disciplineId,
+    modality: t.modality,
+    format: t.format,
+    seriesFormat: t.seriesFormat,
+    status: t.state,
+    isPublished: t.isPublished,
+    participantCount: t.participants.length,
+    maxParticipants: t.capacity.max,
+    dateRange: t.disciplineConfig?.dateRange,
+    location: t.disciplineConfig?.location,
+    prizePool: t.disciplineConfig?.prizePool,
+  }));
+
+  return { loading, tournaments, summaries, refresh };
 }
 
 export function useActiveRole(): [UserRole, (role: UserRole) => void] {

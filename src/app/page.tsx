@@ -46,7 +46,7 @@ import { PatternBadge } from "@/components/branding/PatternBadge";
 import { HeroInteractiveBracket } from "./components/HeroInteractiveBracket";
 import { Navbar } from "./components/Navbar";
 import { ROLE_LABELS, STATUS_BADGES } from "./components/types";
-import { useAuthSession, useMdgtyedContainer } from "./components/useMdgtyedStore";
+import { useAuthSession, useTournamentsFeed } from "./components/useMdgtyedStore";
 
 type CategoryFilter = "ALL" | DisciplineCategory;
 type FormatCatalogTab = "BASIC" | "ADVANCED";
@@ -126,7 +126,7 @@ const FORMAT_CATALOG: readonly FormatCatalogItem[] = [
 
 export default function DashboardPage() {
   const { role, session, user } = useAuthSession();
-  const { container, listSummaries } = useMdgtyedContainer();
+  const { loading, summaries: allSummaries } = useTournamentsFeed();
   const [filter, setFilter] = useState<CategoryFilter>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [formatTab, setFormatTab] = useState<FormatCatalogTab>("BASIC");
@@ -148,8 +148,6 @@ export default function DashboardPage() {
       // Ignore storage errors
     }
   }, []);
-
-  const allSummaries = useMemo(() => listSummaries(role), [listSummaries, role]);
 
   const summaries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -379,7 +377,7 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {!container ? (
+          {loading ? (
             <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
               {[1, 2, 3].map((n) => (
                 <div

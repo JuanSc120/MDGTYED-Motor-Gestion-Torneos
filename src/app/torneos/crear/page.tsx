@@ -8,7 +8,7 @@ import { TournamentFormat } from "@/domain/entities/types";
 import { PatternBadge } from "@/components/branding/PatternBadge";
 import { Navbar } from "@/app/components/Navbar";
 import { TournamentWizard } from "@/app/components/TournamentWizard";
-import { useActiveRole, useMdgtyedContainer } from "@/app/components/useMdgtyedStore";
+import { useAuthSession } from "@/app/components/useMdgtyedStore";
 
 const VALID_FORMATS: readonly TournamentFormat[] = [
   "ROUND_ROBIN",
@@ -19,8 +19,7 @@ const VALID_FORMATS: readonly TournamentFormat[] = [
 ];
 
 function CreateTournamentContent() {
-  const [role, setRole] = useActiveRole();
-  const { container } = useMdgtyedContainer();
+  const { role, ready } = useAuthSession();
   const searchParams = useSearchParams();
   const formatParam = searchParams.get("format") as TournamentFormat | null;
   const initialFormat =
@@ -28,7 +27,7 @@ function CreateTournamentContent() {
 
   return (
     <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)] transition-colors duration-200">
-      <Navbar role={role} onRoleChange={setRole} showCreateButton={false} />
+      <Navbar role={role} showCreateButton={false} />
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -49,14 +48,10 @@ function CreateTournamentContent() {
           </div>
         </div>
 
-        {!container ? (
+        {!ready ? (
           <div className="h-96 animate-pulse rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]" />
         ) : (
-          <TournamentWizard
-            container={container}
-            role={role}
-            initialFormat={initialFormat}
-          />
+          <TournamentWizard role={role} initialFormat={initialFormat} />
         )}
       </main>
     </div>

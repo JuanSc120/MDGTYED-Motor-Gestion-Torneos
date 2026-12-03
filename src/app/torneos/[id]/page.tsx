@@ -33,8 +33,10 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
-import { CrestStyle, Participant } from "@/domain/entities/Participant";
-import { Player } from "@/domain/entities/Player";
+import { AuditLogService } from "@/application/services/AuditLogService";
+import { RulesService } from "@/application/services/RulesService";
+import { StandingsEngine } from "@/application/services/StandingsEngine";
+import { CrestStyle } from "@/domain/entities/Participant";
 import {
   DISCIPLINE_CATALOG,
   MatchEventType,
@@ -44,14 +46,19 @@ import {
   TOURNAMENT_FORMAT_LABELS,
   TieBreakStrategyKey,
 } from "@/domain/entities/types";
-import { DomainError } from "@/domain/errors/DomainError";
 import type {
   PlayerStatistics,
   TeamStatistics,
 } from "@/domain/strategy/statistics/IStatisticsStrategy";
 import type { StandingEntry } from "@/domain/strategy/tiebreak/ITieBreakStrategy";
-import type { AuditLogEntry } from "@/infrastructure/repositories/InMemoryAuditRepository";
-import type { SerializedTournament } from "@/infrastructure/repositories/InMemoryTournamentRepository";
+import {
+  AuditLogEntry,
+  InMemoryAuditRepository,
+} from "@/infrastructure/repositories/InMemoryAuditRepository";
+import {
+  InMemoryTournamentRepository,
+  SerializedTournament,
+} from "@/infrastructure/repositories/InMemoryTournamentRepository";
 import {
   DISCIPLINE_ACCENT_HEX,
   DisciplineLogo,
@@ -66,7 +73,7 @@ import { Navbar } from "@/app/components/Navbar";
 import { StandingsTable } from "@/app/components/StandingsTable";
 import { StatisticsPanel } from "@/app/components/StatisticsPanel";
 import { STATUS_BADGES } from "@/app/components/types";
-import { useAuthSession, useMdgtyedContainer } from "@/app/components/useMdgtyedStore";
+import { useAuthSession } from "@/app/components/useMdgtyedStore";
 
 type DetailTab = "bracket" | "standings" | "stats" | "rosters" | "audit";
 
@@ -147,12 +154,24 @@ function downloadFile(filename: string, content: string, mimeType: string): void
   URL.revokeObjectURL(url);
 }
 
+interface TournamentDetailPayload {
+  tournament: SerializedTournament;
+  standings: StandingEntry[];
+  teamStats: TeamStatistics[];
+  playerStats: PlayerStatistics[];
+  auditLog: AuditLogEntry[];
+}
+
 export default function TournamentDetailPage() {
   const params = useParams<{ id: string }>();
   const tournamentId = params?.id ?? "";
 
-  const { role, actorName, session } = useAuthSession();
-  const { container, revision, refresh, getSerialized } = useMdgtyedContainer();
+  const { role, ready: authReady } = useAuthSession();
+
+  const [loading, setLoading] = useState(true);
+  const [restricted, setRestricted] = useState(false);
+  const [detail, setDetail] = useState<TournamentDetailPayload | null>(null);
+  const [revision, setRevision] = useState(0);
 
   const [activeTab, setActiveTab] = useState<DetailTab>("bracket");
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
@@ -177,28 +196,59 @@ export default function TournamentDetailPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const confettiFiredRef = useRef<string | null>(null);
 
-  const actor = session
-    ? actorName
-    : role === "ORGANIZER"
-      ? "Organizador MDGTYED"
-      : role === "REFEREE"
-        ? "Planillero / Árbitro"
-        : "Espectador";
+  const serialized = detail?.tournament ?? null;
 
-  const serialized = useMemo(
-    () => (container && tournamentId ? getSerialized(tournamentId) : null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [container, tournamentId, getSerialized, revision]
-  );
+  useEffect(() => {
+    if (!tournamentId || !authReady) return;
+    let active = true;
+    const loadDetail = async () => {
+      setLoading(true);
+      try {
+        const qs =
+          selectedGroup && selectedGroup !== "ALL"
+            ? `?groupName=${encodeURIComponent(selectedGroup)}`
+            : "";
+        const res = await fetch(`/api/tournaments/${encodeURIComponent(tournamentId)}${qs}`, {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+        });
 
-  const domainTournament = useMemo(
-    () =>
-      container && tournamentId
-        ? container.tournamentRepo.findById(tournamentId) ?? null
-        : null,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [container, tournamentId, revision]
-  );
+        if (res.status === 403) {
+          if (active) {
+            setRestricted(true);
+            setDetail(null);
+          }
+          return;
+        }
+        if (res.status === 404 || !res.ok) {
+          if (active) {
+            setRestricted(false);
+            setDetail(null);
+          }
+          return;
+        }
+        const data = (await res.json()) as TournamentDetailPayload;
+        if (active) {
+          setRestricted(false);
+          setDetail(data);
+        }
+      } catch {
+        if (active) {
+          setDetail(null);
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void loadDetail();
+    return () => {
+      active = false;
+    };
+  }, [tournamentId, authReady, role, selectedGroup, revision]);
 
   useEffect(() => {
     if (role === "SPECTATOR" && activeTab === "audit") {
@@ -230,96 +280,70 @@ export default function TournamentDetailPage() {
     }
   }, [serialized?.id, serialized?.state]);
 
-  const runAction = (fn: () => void, successText?: string) => {
+  const runApiAction = async (
+    action: string,
+    payload: Record<string, unknown> = {},
+    successText?: string
+  ): Promise<boolean> => {
+    if (!serialized) return false;
     setErrorMessage("");
     setStatusMessage("");
     try {
-      fn();
-      refresh();
+      const res = await fetch(`/api/tournaments/${encodeURIComponent(serialized.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          action,
+          expectedVersion: serialized.version,
+          groupName: selectedGroup,
+          ...payload,
+        }),
+      });
+      const data = (await res.json()) as Partial<TournamentDetailPayload> & {
+        error?: string;
+      };
+      if (!res.ok) {
+        setErrorMessage(data.error ?? "Operación rechazada por el servidor.");
+        if (res.status === 409) {
+          setRevision((r) => r + 1);
+        }
+        return false;
+      }
+      if (data.tournament) {
+        setDetail(data as TournamentDetailPayload);
+      } else {
+        setRevision((r) => r + 1);
+      }
       if (successText) {
         setStatusMessage(successText);
       }
+      return true;
     } catch (err) {
       setErrorMessage(
-        err instanceof Error ? err.message : "Operación rechazada por reglas de dominio."
+        err instanceof Error ? err.message : "Error de red al operar el torneo."
       );
+      return false;
     }
   };
 
-  const viewComputed = useMemo((): {
-    restricted: boolean;
-    standings: StandingEntry[];
-    teamStats: TeamStatistics[];
-    playerStats: PlayerStatistics[];
-    auditLog: AuditLogEntry[];
-  } => {
-    if (!container || !domainTournament) {
-      return {
-        restricted: false,
-        standings: [],
-        teamStats: [],
-        playerStats: [],
-        auditLog: [],
-      };
-    }
+  const viewComputed = useMemo(
+    () => ({
+      restricted,
+      standings: detail?.standings ?? [],
+      teamStats: detail?.teamStats ?? [],
+      playerStats: detail?.playerStats ?? [],
+      auditLog: detail?.auditLog ?? [],
+    }),
+    [restricted, detail]
+  );
 
-    try {
-      const groupFilter =
-        domainTournament.format === "GROUPS_PLAYOFFS" && selectedGroup !== "ALL"
-          ? selectedGroup
-          : undefined;
-      const standings = container.standingsEngine.calculateStandings(domainTournament, {
-        viewerRole: role,
-        groupName: groupFilter,
-      });
-      const teamStats = container.standingsEngine.getTeamStatistics(domainTournament, role);
-      const playerStats = container.standingsEngine.getPlayerStatistics(domainTournament, role);
-      const auditLog =
-        role === "SPECTATOR"
-          ? []
-          : [...container.auditService.getTournamentHistory(domainTournament.id)].reverse();
-      return { restricted: false, standings, teamStats, playerStats, auditLog };
-    } catch (err) {
-      if (err instanceof DomainError && err.code === "AUTHORIZATION_ERROR") {
-        return {
-          restricted: true,
-          standings: [],
-          teamStats: [],
-          playerStats: [],
-          auditLog: [],
-        };
-      }
-      throw err;
-    }
-  }, [container, domainTournament, role, selectedGroup]);
-
-  if (!container) {
+  if (loading && !detail && !restricted) {
     return (
       <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)]">
         <Navbar role={role} />
         <main className="mx-auto max-w-7xl px-4 py-8">
           <div className="h-64 animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]" />
-        </main>
-      </div>
-    );
-  }
-
-  if (!serialized || !domainTournament) {
-    return (
-      <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)]">
-        <Navbar role={role} />
-        <main className="mx-auto max-w-4xl space-y-4 px-4 py-12 text-center">
-          <h1 className="font-display text-2xl font-black text-[var(--text-primary)]">Torneo no encontrado</h1>
-          <p className="text-sm text-[var(--text-secondary)]">
-            No existe un torneo registrado con el identificador <code>{tournamentId}</code>.
-          </p>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 rounded-xl bg-[#FF6B2C] px-4 py-2 text-xs font-extrabold text-white"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Volver al Dashboard
-          </Link>
         </main>
       </div>
     );
@@ -348,13 +372,34 @@ export default function TournamentDetailPage() {
                 Volver al Dashboard
               </Link>
               <Link
-                href={`/login?redirect=/torneos/${serialized.id}`}
+                href={`/login?redirect=/torneos/${tournamentId}`}
                 className="inline-flex items-center gap-2 rounded-xl bg-[#FF6B2C] px-4 py-2 text-xs font-extrabold text-white"
               >
                 Iniciar Sesión
               </Link>
             </div>
           </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (!serialized) {
+    return (
+      <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)]">
+        <Navbar role={role} />
+        <main className="mx-auto max-w-4xl space-y-4 px-4 py-12 text-center">
+          <h1 className="font-display text-2xl font-black text-[var(--text-primary)]">Torneo no encontrado</h1>
+          <p className="text-sm text-[var(--text-secondary)]">
+            No existe un torneo registrado con el identificador <code>{tournamentId}</code>.
+          </p>
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#FF6B2C] px-4 py-2 text-xs font-extrabold text-white"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Volver al Dashboard
+          </Link>
         </main>
       </div>
     );
@@ -409,7 +454,7 @@ export default function TournamentDetailPage() {
     }
   })();
 
-  const handleRegisterParticipant = (e: React.FormEvent) => {
+  const handleRegisterParticipant = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTeamName.trim()) return;
     const pId = `prt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
@@ -417,16 +462,6 @@ export default function TournamentDetailPage() {
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
-    const players = playerNames.map(
-      (pl, idx) =>
-        new Player({
-          id: `${pId}_p${idx + 1}`,
-          name: pl,
-          participantId: pId,
-          number: idx + 1,
-          ign: meta.category === "ESPORTS" ? pl : undefined,
-        })
-    );
     const crestChoices: CrestStyle[] = ["shield", "hexagon", "wing", "crest"];
     const tagValue =
       newTeamTag.trim().toUpperCase() ||
@@ -437,51 +472,51 @@ export default function TournamentDetailPage() {
         .join("")
         .slice(0, 4);
 
-    runAction(() => {
-      container.participantService.registerParticipant(
-        serialized.id,
-        new Participant({
-          id: pId,
-          name: newTeamName.trim(),
-          shortName: tagValue,
-          tag: tagValue,
-          primaryColor: newTeamColor,
-          secondaryColor: "#0F172A",
-          crestStyle: crestChoices[serialized.participants.length % crestChoices.length],
-          players,
-        }),
-        actor,
-        role
-      );
+    const ok = await runApiAction(
+      "REGISTER_PARTICIPANT",
+      {
+        participantId: pId,
+        participantName: newTeamName.trim(),
+        shortName: tagValue,
+        tag: tagValue,
+        primaryColor: newTeamColor,
+        secondaryColor: "#0F172A",
+        crestStyle: crestChoices[serialized.participants.length % crestChoices.length],
+        players: playerNames,
+      },
+      `Participante "${newTeamName.trim()}" inscrito.`
+    );
+    if (ok) {
       setNewTeamName("");
       setNewTeamTag("");
       setNewTeamPlayers("");
-    }, `Participante "${newTeamName.trim()}" inscrito.`);
+    }
   };
 
-  const handleSaveRosterPlayer = (e: React.FormEvent) => {
+  const handleSaveRosterPlayer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedTeamId || !playerName.trim()) return;
-    runAction(() => {
-      container.participantService.addOrUpdateRosterPlayer(
-        serialized.id,
-        selectedTeamId,
-        {
+    const ok = await runApiAction(
+      "ADD_OR_UPDATE_PLAYER",
+      {
+        participantId: selectedTeamId,
+        player: {
           id: editingPlayerId,
           name: playerName.trim(),
           ign: playerIgn.trim() || undefined,
           number: playerNumber ? Number(playerNumber) : undefined,
           position: playerPosition.trim() || undefined,
         },
-        actor,
-        role
-      );
+      },
+      editingPlayerId ? "Jugador actualizado en el roster." : "Jugador agregado al roster."
+    );
+    if (ok) {
       setEditingPlayerId(undefined);
       setPlayerName("");
       setPlayerIgn("");
       setPlayerNumber("");
       setPlayerPosition("");
-    }, editingPlayerId ? "Jugador actualizado en el roster." : "Jugador agregado al roster.");
+    }
   };
 
   const handleExportCsv = () => {
@@ -728,10 +763,7 @@ export default function TournamentDetailPage() {
                     <button
                       type="button"
                       onClick={() =>
-                        runAction(
-                          () => container.tournamentService.openRegistration(serialized.id, actor, role),
-                          "Inscripciones abiertas."
-                        )
+                        void runApiAction("OPEN_REGISTRATION", {}, "Inscripciones abiertas.")
                       }
                       className="min-h-10 rounded-xl bg-[#FF6B2C] px-4 text-xs font-extrabold text-white shadow-lg hover:bg-[#EA580C]"
                     >
@@ -744,13 +776,9 @@ export default function TournamentDetailPage() {
                       <button
                         type="button"
                         onClick={() =>
-                          runAction(
-                            () =>
-                              container.tournamentService.closeAndGenerateFixture(
-                                serialized.id,
-                                actor,
-                                role
-                              ),
+                          void runApiAction(
+                            "CLOSE_AND_GENERATE_FIXTURE",
+                            {},
                             "Inscripciones cerradas y fixture generado."
                           )
                         }
@@ -761,15 +789,7 @@ export default function TournamentDetailPage() {
                       <button
                         type="button"
                         onClick={() =>
-                          runAction(
-                            () =>
-                              container.tournamentService.closeRegistration(
-                                serialized.id,
-                                actor,
-                                role
-                              ),
-                            "Inscripciones cerradas."
-                          )
+                          void runApiAction("CLOSE_REGISTRATION", {}, "Inscripciones cerradas.")
                         }
                         className="min-h-10 rounded-xl border border-white/25 bg-black/65 px-3.5 text-xs font-bold text-white backdrop-blur-xs"
                       >
@@ -784,13 +804,9 @@ export default function TournamentDetailPage() {
                         <button
                           type="button"
                           onClick={() =>
-                            runAction(
-                              () =>
-                                container.tournamentService.reopenRegistration(
-                                  serialized.id,
-                                  actor,
-                                  role
-                                ),
+                            void runApiAction(
+                              "REOPEN_REGISTRATION",
+                              {},
                               "Inscripciones reabiertas."
                             )
                           }
@@ -802,13 +818,9 @@ export default function TournamentDetailPage() {
                       <button
                         type="button"
                         onClick={() =>
-                          runAction(
-                            () =>
-                              container.tournamentService.generateFixture(
-                                serialized.id,
-                                actor,
-                                role
-                              ),
+                          void runApiAction(
+                            "GENERATE_FIXTURE",
+                            {},
                             "Fixture generado correctamente."
                           )
                         }
@@ -819,13 +831,9 @@ export default function TournamentDetailPage() {
                       <button
                         type="button"
                         onClick={() =>
-                          runAction(
-                            () =>
-                              container.tournamentService.startTournament(
-                                serialized.id,
-                                actor,
-                                role
-                              ),
+                          void runApiAction(
+                            "START_TOURNAMENT",
+                            {},
                             "Torneo iniciado oficialmente."
                           )
                         }
@@ -842,14 +850,9 @@ export default function TournamentDetailPage() {
                       <button
                         type="button"
                         onClick={() =>
-                          runAction(
-                            () =>
-                              container.tournamentService.pauseTournament(
-                                serialized.id,
-                                actor,
-                                role,
-                                "Pausa operativa desde panel"
-                              ),
+                          void runApiAction(
+                            "PAUSE_TOURNAMENT",
+                            { reason: "Pausa operativa desde panel" },
                             "Torneo pausado."
                           )
                         }
@@ -861,13 +864,9 @@ export default function TournamentDetailPage() {
                       <button
                         type="button"
                         onClick={() =>
-                          runAction(
-                            () =>
-                              container.tournamentService.finalizeTournament(
-                                serialized.id,
-                                actor,
-                                role
-                              ),
+                          void runApiAction(
+                            "FINALIZE_TOURNAMENT",
+                            {},
                             "Torneo finalizado y sellado oficialmente."
                           )
                         }
@@ -883,15 +882,7 @@ export default function TournamentDetailPage() {
                     <button
                       type="button"
                       onClick={() =>
-                        runAction(
-                          () =>
-                            container.tournamentService.resumeTournament(
-                              serialized.id,
-                              actor,
-                              role
-                            ),
-                          "Torneo reanudado."
-                        )
+                        void runApiAction("RESUME_TOURNAMENT", {}, "Torneo reanudado.")
                       }
                       className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[#059669] px-4 text-xs font-extrabold text-white shadow-lg"
                     >
@@ -903,14 +894,9 @@ export default function TournamentDetailPage() {
                   <button
                     type="button"
                     onClick={() =>
-                      runAction(
-                        () =>
-                          container.tournamentService.setPublished(
-                            serialized.id,
-                            !serialized.isPublished,
-                            actor,
-                            role
-                          ),
+                      void runApiAction(
+                        "TOGGLE_PUBLISH",
+                        { isPublished: !serialized.isPublished },
                         serialized.isPublished ? "Torneo ocultado del portal." : "Torneo publicado."
                       )
                     }
@@ -990,13 +976,9 @@ export default function TournamentDetailPage() {
                     <button
                       type="button"
                       onClick={() =>
-                        runAction(
-                          () =>
-                            container.participantService.seedDemoParticipants(
-                              serialized.id,
-                              actor,
-                              role
-                            ),
+                        void runApiAction(
+                          "SEED_DEMO_PARTICIPANTS",
+                          {},
                           "Participantes de prueba generados."
                         )
                       }
@@ -1067,14 +1049,9 @@ export default function TournamentDetailPage() {
                           <button
                             type="button"
                             onClick={() =>
-                              runAction(
-                                () =>
-                                  container.participantService.removeParticipant(
-                                    serialized.id,
-                                    p.id,
-                                    actor,
-                                    role
-                                  ),
+                              void runApiAction(
+                                "REMOVE_PARTICIPANT",
+                                { participantId: p.id },
                                 `Participante ${p.name} retirado.`
                               )
                             }
@@ -1209,15 +1186,7 @@ export default function TournamentDetailPage() {
             role={role}
             onSelectMatch={(matchId) => setSelectedMatchId(matchId)}
             onGenerateSwissRound={() =>
-              runAction(
-                () =>
-                  container.participantService.generateSwissNextRound(
-                    serialized.id,
-                    actor,
-                    role
-                  ),
-                "Nueva ronda suiza generada."
-              )
+              void runApiAction("GENERATE_SWISS_ROUND", {}, "Nueva ronda suiza generada.")
             }
           />
         )}
@@ -1260,7 +1229,14 @@ export default function TournamentDetailPage() {
               role={role}
               onPreviewRules={(scoringKey: ScoringStrategyKey, tieBreakOrder: TieBreakStrategyKey[]) => {
                 try {
-                  return container.rulesService.previewRuleChange(serialized.id, {
+                  const memRepo = new InMemoryTournamentRepository();
+                  memRepo.save(InMemoryTournamentRepository.deserialize(serialized));
+                  const rulesSvc = new RulesService(
+                    memRepo,
+                    new StandingsEngine(),
+                    new AuditLogService(new InMemoryAuditRepository())
+                  );
+                  return rulesSvc.previewRuleChange(serialized.id, {
                     scoringStrategyKey: scoringKey,
                     tieBreakOrder,
                   });
@@ -1272,15 +1248,9 @@ export default function TournamentDetailPage() {
                 }
               }}
               onApplyRules={(scoringKey, tieBreakOrder, reason) =>
-                runAction(
-                  () =>
-                    container.rulesService.applyRuleChange(
-                      serialized.id,
-                      { scoringStrategyKey: scoringKey, tieBreakOrder },
-                      actor,
-                      role,
-                      reason
-                    ),
+                void runApiAction(
+                  "APPLY_RULES",
+                  { scoringStrategyKey: scoringKey, tieBreakOrder, reason },
                   "Estrategias actualizadas y posiciones recalculadas."
                 )
               }
@@ -1550,48 +1520,53 @@ export default function TournamentDetailPage() {
           matchId={selectedMatchId}
           role={role}
           onClose={() => setSelectedMatchId(null)}
-          onExecute={(fn) => runAction(fn, "Operación sobre encuentro aplicada.")}
+          onExecute={(fn) => fn()}
           services={{
             startMatch: (mId) =>
-              container.matchExecutionService.startMatch(serialized.id, mId, actor, role),
+              void runApiAction("START_MATCH", { matchId: mId }, "Partido iniciado."),
             halftimeMatch: (mId) =>
-              container.matchExecutionService.setHalftime(serialized.id, mId, actor, role),
+              void runApiAction("HALFTIME_MATCH", { matchId: mId }, "Entretiempo / pausa registrada."),
             resumeMatch: (mId) =>
-              container.matchExecutionService.resumeMatch(serialized.id, mId, actor, role),
+              void runApiAction("RESUME_MATCH", { matchId: mId }, "Partido reanudado."),
             suspendMatch: (mId, reason) =>
-              container.matchExecutionService.suspendMatch(
-                serialized.id,
-                mId,
-                reason,
-                actor,
-                role
+              void runApiAction(
+                "SUSPEND_MATCH",
+                { matchId: mId, reason },
+                "Partido suspendido."
               ),
             recoverMatch: (mId) =>
-              container.matchExecutionService.recoverMatch(serialized.id, mId, actor, role),
+              void runApiAction(
+                "RECOVER_MATCH",
+                { matchId: mId },
+                "Estado previo del partido restaurado."
+              ),
             updateScore: (mId, home, away, periods: MatchPeriod[]) =>
-              container.matchExecutionService.updateScore(
-                serialized.id,
-                mId,
-                { home, away, periods: periods.length > 0 ? periods : undefined },
-                actor,
-                role
+              void runApiAction(
+                "UPDATE_SCORE",
+                {
+                  matchId: mId,
+                  score: { home, away, periods: periods.length > 0 ? periods : undefined },
+                },
+                "Marcador provisional guardado."
               ),
             finishMatch: (mId, home, away, periods: MatchPeriod[]) =>
-              container.matchExecutionService.finishMatch(
-                serialized.id,
-                mId,
-                actor,
-                role,
-                { home, away, periods: periods.length > 0 ? periods : undefined }
+              void runApiAction(
+                "FINISH_MATCH",
+                {
+                  matchId: mId,
+                  score: { home, away, periods: periods.length > 0 ? periods : undefined },
+                },
+                "Partido finalizado y marcador oficializado."
               ),
             correctScore: (mId, home, away, periods: MatchPeriod[], reason) =>
-              container.matchExecutionService.correctOfficialScore(
-                serialized.id,
-                mId,
-                { home, away, periods: periods.length > 0 ? periods : undefined },
-                reason,
-                actor,
-                role
+              void runApiAction(
+                "CORRECT_SCORE",
+                {
+                  matchId: mId,
+                  score: { home, away, periods: periods.length > 0 ? periods : undefined },
+                  reason,
+                },
+                "Corrección oficial aplicada y auditada."
               ),
             registerEvent: ({
               matchId: mId,
@@ -1608,18 +1583,17 @@ export default function TournamentDetailPage() {
               minuteOrPeriod: number;
               value: number;
             }) =>
-              container.matchExecutionService.registerEvent(
+              void runApiAction(
+                "REGISTER_EVENT",
                 {
-                  tournamentId: serialized.id,
                   matchId: mId,
                   participantId,
                   playerId,
-                  type: eventType,
+                  eventType,
                   minuteOrPeriod,
                   value,
                 },
-                actor,
-                role
+                "Evento deportivo registrado."
               ),
           }}
         />

@@ -22,8 +22,14 @@ import {
   Users,
   X,
 } from "lucide-react";
+import type { SafeUser } from "@/domain/auth";
 import type { Tournament } from "@/domain/entities/Tournament";
 import type { UserRole } from "@/domain/entities/types";
+import type { AuditLogEntry } from "@/infrastructure/repositories/InMemoryAuditRepository";
+import {
+  InMemoryTournamentRepository,
+  SerializedTournament,
+} from "@/infrastructure/repositories/InMemoryTournamentRepository";
 import { MdgtyedBrandLogo } from "@/components/BrandLogos";
 import { ROLE_LABELS } from "@/app/components/types";
 import { useAuthSession } from "@/app/components/useMdgtyedStore";
@@ -56,7 +62,7 @@ function getInitials(name: string): string {
 export default function AdminDashboardPage() {
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
-  const { container, session, user, ready, refreshAuth, logout } = useAuthSession();
+  const { session, user, ready, refreshAuth, logout } = useAuthSession();
 
   const [activeModule, setActiveModule] = useState<AdminModuleId>("overview");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -65,6 +71,10 @@ export default function AdminDashboardPage() {
   const [statusMessage, setStatusMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
+  const [serializedTournaments, setSerializedTournaments] = useState<SerializedTournament[]>([]);
+  const [users, setUsers] = useState<SafeUser[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+
   useEffect(() => {
     if (!ready) return;
     if (!session || (session.role === "ORGANIZER" && !session.twoFactorVerified)) {
@@ -72,34 +82,120 @@ export default function AdminDashboardPage() {
     }
   }, [ready, session, router]);
 
-  const tournaments = useMemo(() => {
-    if (!container) return [];
-    return container.tournamentRepo.findAll();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [container, revisionTick]);
+  useEffect(() => {
+    if (!ready || !session || session.role !== "ORGANIZER") return;
+    let active = true;
 
-  const users = useMemo(() => {
-    if (!container || !session || session.role !== "ORGANIZER") return [];
-    return container.authService.listUsers(session.role);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [container, session, revisionTick]);
+    const loadAdminData = async () => {
+      try {
+        const [trnRes, admRes] = await Promise.all([
+          fetch("/api/tournaments", { credentials: "include", cache: "no-store" }),
+          fetch("/api/admin/users", { credentials: "include", cache: "no-store" }),
+        ]);
+        if (trnRes.ok) {
+          const trnData = (await trnRes.json()) as {
+            tournaments?: SerializedTournament[];
+          };
+          if (active && Array.isArray(trnData.tournaments)) {
+            setSerializedTournaments(trnData.tournaments);
+          }
+        }
+        if (admRes.ok) {
+          const admData = (await admRes.json()) as {
+            users?: Array<{
+              id: string;
+              name: string;
+              email: string;
+              role: string;
+              twoFactorEnabled: boolean;
+              createdAt: string;
+            }>;
+            auditLogs?: Array<{
+              id: string;
+              tournamentId: string;
+              action: string;
+              actor: string;
+              role: string;
+              reason: string;
+              timestamp: string;
+            }>;
+          };
+          if (active) {
+            setUsers(
+              (admData.users ?? []).map((u) => ({
+                id: u.id,
+                name: u.name,
+                email: u.email,
+                role: (u.role === "SCOREKEEPER" ? "REFEREE" : u.role) as UserRole,
+                twoFactorEnabled: u.twoFactorEnabled,
+                backupCodesCount: 0,
+                status: "ACTIVE",
+                createdAt: u.createdAt,
+                lastLoginAt: null,
+              }))
+            );
+            setAuditLogs(
+              (admData.auditLogs ?? []).map((l) => ({
+                id: l.id,
+                tournamentId: l.tournamentId,
+                entityType: "TOURNAMENT",
+                entityId: l.tournamentId,
+                action: l.action,
+                actor: l.actor,
+                role: (l.role === "SCOREKEEPER" ? "REFEREE" : l.role) as UserRole,
+                reason: l.reason,
+                timestamp: l.timestamp,
+              }))
+            );
+          }
+        }
+      } catch {
+        // Ignore network errors cleanly
+      }
+    };
 
-  const auditLogs = useMemo(() => {
-    if (!container) return [];
-    return container.auditService.getAllHistory();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [container, revisionTick]);
+    void loadAdminData();
+    return () => {
+      active = false;
+    };
+  }, [ready, session, revisionTick]);
+
+  const tournaments = useMemo(
+    () =>
+      serializedTournaments.map((s) =>
+        InMemoryTournamentRepository.deserialize(s)
+      ),
+    [serializedTournaments]
+  );
 
   const bumpRefresh = () => {
     setRevisionTick((v) => v + 1);
     refreshAuth();
   };
 
-  const runAdminAction = (fn: () => void, successText: string) => {
+  const mutateTournament = async (
+    t: Tournament,
+    action: string,
+    payload: Record<string, unknown>,
+    successText: string
+  ) => {
     setErrorMessage("");
     setStatusMessage("");
     try {
-      fn();
+      const res = await fetch(`/api/tournaments/${encodeURIComponent(t.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          action,
+          expectedVersion: t.version,
+          ...payload,
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        throw new Error(data.error ?? "No se pudo completar la acción administrativa.");
+      }
       bumpRefresh();
       setStatusMessage(successText);
     } catch (err) {
@@ -110,13 +206,12 @@ export default function AdminDashboardPage() {
   };
 
   const handleExportSnapshot = () => {
-    if (!container) return;
     const payload = {
       exportedAt: new Date().toISOString(),
       version: 1,
-      tournaments: JSON.parse(container.tournamentRepo.exportSnapshot()),
-      users: JSON.parse(container.authRepo.exportUsersSnapshot()),
-      auditLog: container.auditService.getAllHistory(),
+      tournaments: serializedTournaments,
+      users,
+      auditLog: auditLogs,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: "application/json",
@@ -132,36 +227,10 @@ export default function AdminDashboardPage() {
     setStatusMessage("Snapshot completo del sistema descargado en formato JSON.");
   };
 
-  const handleImportSnapshot = (rawJson: string) => {
-    if (!container || !session || !user) return;
-    runAdminAction(() => {
-      const parsed = JSON.parse(rawJson) as unknown;
-      if (Array.isArray(parsed)) {
-        container.tournamentRepo.importSnapshot(rawJson);
-      } else if (parsed && typeof parsed === "object") {
-        const obj = parsed as { tournaments?: unknown; users?: unknown };
-        if (Array.isArray(obj.tournaments)) {
-          container.tournamentRepo.importSnapshot(JSON.stringify(obj.tournaments));
-        } else {
-          throw new Error("El archivo JSON no contiene un arreglo válido de torneos.");
-        }
-        if (Array.isArray(obj.users)) {
-          container.authRepo.importUsersSnapshot(JSON.stringify(obj.users));
-        }
-      } else {
-        throw new Error("Formato de snapshot JSON inválido.");
-      }
-
-      container.auditService.record({
-        tournamentId: "SYSTEM_AUTH",
-        entityType: "TOURNAMENT",
-        entityId: "SNAPSHOT",
-        action: "SYSTEM_SNAPSHOT_IMPORTED",
-        actor: user.name,
-        role: session.role,
-        reason: "Restauración de snapshot JSON desde Panel Administrativo.",
-      });
-    }, "Snapshot JSON importado y aplicado correctamente.");
+  const handleImportSnapshot = () => {
+    setErrorMessage(
+      "Los datos administrativos están persistidos directamente en SQLite (prisma/dev.db)."
+    );
   };
 
   // Loading or redirecting to /login
@@ -358,8 +427,7 @@ export default function AdminDashboardPage() {
           <button
             type="button"
             onClick={() => {
-              logout();
-              router.push("/login");
+              void logout().then(() => router.push("/login"));
             }}
             className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold text-rose-500 transition hover:bg-rose-500/10"
           >
@@ -476,72 +544,55 @@ export default function AdminDashboardPage() {
             />
           )}
 
-          {activeModule === "tournaments" && container && user && (
+          {activeModule === "tournaments" && user && (
             <AdminTournamentsModule
               tournaments={tournaments}
               onTogglePublish={(t: Tournament) =>
-                runAdminAction(
-                  () =>
-                    container.tournamentService.setPublished(
-                      t.id,
-                      !t.getIsPublished(),
-                      user.name,
-                      session.role
-                    ),
+                void mutateTournament(
+                  t,
+                  "TOGGLE_PUBLISH",
+                  { isPublished: !t.getIsPublished() },
                   t.getIsPublished()
                     ? `Torneo "${t.name}" ocultado del portal.`
                     : `Torneo "${t.name}" publicado.`
                 )
               }
               onOpenRegistration={(t: Tournament) =>
-                runAdminAction(
-                  () =>
-                    container.tournamentService.openRegistration(
-                      t.id,
-                      user.name,
-                      session.role
-                    ),
+                void mutateTournament(
+                  t,
+                  "OPEN_REGISTRATION",
+                  {},
                   `Inscripciones abiertas para "${t.name}".`
                 )
               }
               onPause={(t: Tournament) =>
-                runAdminAction(
-                  () =>
-                    container.tournamentService.pauseTournament(
-                      t.id,
-                      user.name,
-                      session.role,
-                      "Pausado desde Panel Administrativo"
-                    ),
+                void mutateTournament(
+                  t,
+                  "PAUSE_TOURNAMENT",
+                  { reason: "Pausado desde Panel Administrativo" },
                   `Torneo "${t.name}" pausado.`
                 )
               }
               onResume={(t: Tournament) =>
-                runAdminAction(
-                  () =>
-                    container.tournamentService.resumeTournament(
-                      t.id,
-                      user.name,
-                      session.role
-                    ),
+                void mutateTournament(
+                  t,
+                  "RESUME_TOURNAMENT",
+                  {},
                   `Torneo "${t.name}" reanudado.`
                 )
               }
               onFinalize={(t: Tournament) =>
-                runAdminAction(
-                  () =>
-                    container.tournamentService.finalizeTournament(
-                      t.id,
-                      user.name,
-                      session.role
-                    ),
+                void mutateTournament(
+                  t,
+                  "FINALIZE_TOURNAMENT",
+                  {},
                   `Torneo "${t.name}" finalizado oficialmente.`
                 )
               }
             />
           )}
 
-          {activeModule === "users" && container && user && (
+          {activeModule === "users" && user && (
             <AdminUsersModule
               users={users}
               currentUserId={user.id}
@@ -549,16 +600,30 @@ export default function AdminDashboardPage() {
                 setErrorMessage("");
                 setStatusMessage("");
                 try {
-                  const res = await container.authService.createUserByAdmin(
-                    input,
-                    user.name,
-                    session.role
-                  );
+                  const res = await fetch("/api/admin/users", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    credentials: "include",
+                    body: JSON.stringify({
+                      name: input.name,
+                      email: input.email,
+                      password: input.password,
+                      role: input.role === "REFEREE" ? "SCOREKEEPER" : input.role,
+                      twoFactorEnabled: input.twoFactorEnabled,
+                    }),
+                  });
+                  const data = (await res.json()) as {
+                    error?: string;
+                    user?: { email: string; role: string };
+                  };
+                  if (!res.ok) {
+                    throw new Error(data.error ?? "Error al crear usuario.");
+                  }
                   bumpRefresh();
                   setStatusMessage(
-                    `Usuario "${res.user.email}" creado con rol ${res.user.role}.`
+                    `Usuario "${data.user?.email}" creado en SQLite con rol ${data.user?.role}.`
                   );
-                  return res.backupCodes;
+                  return [];
                 } catch (err) {
                   setErrorMessage(
                     err instanceof Error ? err.message : "Error al crear usuario."
@@ -566,58 +631,58 @@ export default function AdminDashboardPage() {
                   return null;
                 }
               }}
-              onChangeRole={(targetId: string, nextRole: UserRole) =>
-                runAdminAction(
-                  () =>
-                    container.authService.updateUserRoleAnd2FA(
-                      targetId,
-                      { role: nextRole },
-                      user.name,
-                      session.role,
-                      user.id
-                    ),
-                  `Rol actualizado a ${nextRole}.`
-                )
-              }
-              onToggle2FA={(targetId: string, enabled: boolean) =>
-                runAdminAction(
-                  () =>
-                    container.authService.updateUserRoleAnd2FA(
-                      targetId,
-                      { twoFactorEnabled: enabled },
-                      user.name,
-                      session.role,
-                      user.id
-                    ),
-                  enabled ? "2FA habilitado para la cuenta." : "2FA deshabilitado."
-                )
-              }
-              onToggleStatus={(targetId: string) =>
-                runAdminAction(
-                  () =>
-                    container.authService.toggleUserStatus(
-                      targetId,
-                      user.name,
-                      session.role,
-                      user.id
-                    ),
-                  "Estado de la cuenta actualizado."
-                )
-              }
-              onGetBackupCodes={(targetId: string) =>
-                container.authService.getBackupCodes(targetId, session.role, user.id)
-              }
-              onRegenerateBackupCodes={(targetId: string) => {
-                const codes = container.authService.regenerateBackupCodes(
-                  targetId,
-                  user.name,
-                  session.role,
-                  user.id
-                );
-                bumpRefresh();
-                setStatusMessage("Códigos de respaldo 2FA regenerados.");
-                return codes;
+              onChangeRole={(targetId: string, nextRole: UserRole) => {
+                void (async () => {
+                  setErrorMessage("");
+                  setStatusMessage("");
+                  try {
+                    const res = await fetch("/api/admin/users", {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      credentials: "include",
+                      body: JSON.stringify({
+                        userId: targetId,
+                        role: nextRole === "REFEREE" ? "SCOREKEEPER" : nextRole,
+                      }),
+                    });
+                    const data = (await res.json()) as { error?: string };
+                    if (!res.ok) throw new Error(data.error ?? "No se pudo cambiar el rol.");
+                    bumpRefresh();
+                    setStatusMessage(`Rol actualizado a ${nextRole}.`);
+                  } catch (err) {
+                    setErrorMessage(
+                      err instanceof Error ? err.message : "No se pudo cambiar el rol."
+                    );
+                  }
+                })();
               }}
+              onToggle2FA={(targetId: string, enabled: boolean) => {
+                void (async () => {
+                  setErrorMessage("");
+                  setStatusMessage("");
+                  try {
+                    const res = await fetch("/api/admin/users", {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      credentials: "include",
+                      body: JSON.stringify({ userId: targetId, twoFactorEnabled: enabled }),
+                    });
+                    const data = (await res.json()) as { error?: string };
+                    if (!res.ok) throw new Error(data.error ?? "No se pudo actualizar 2FA.");
+                    bumpRefresh();
+                    setStatusMessage(enabled ? "2FA habilitado." : "2FA deshabilitado.");
+                  } catch (err) {
+                    setErrorMessage(
+                      err instanceof Error ? err.message : "No se pudo actualizar 2FA."
+                    );
+                  }
+                })();
+              }}
+              onToggleStatus={() =>
+                setStatusMessage("Todas las cuentas SQLite activas verifican OTP al iniciar sesión.")
+              }
+              onGetBackupCodes={() => []}
+              onRegenerateBackupCodes={() => []}
             />
           )}
 

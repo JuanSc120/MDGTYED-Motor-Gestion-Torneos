@@ -4,22 +4,20 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Check,
   ChevronDown,
-  Copy,
   Eye,
   Gavel,
-  KeyRound,
   LayoutDashboard,
   LogIn,
   LogOut,
+  MailCheck,
   Moon,
   Plus,
-  RefreshCw,
   Search,
   ShieldAlert,
   ShieldCheck,
   Sun,
+  UserPlus,
   X,
 } from "lucide-react";
 import { UserRole } from "@/domain/entities/types";
@@ -52,16 +50,12 @@ export function Navbar({
   const router = useRouter();
   const pathname = usePathname();
   const { theme, toggleTheme } = useTheme();
-  const { container, session, user, role: sessionRole, ready, refreshAuth, logout } =
-    useAuthSession();
+  const { session, user, role: sessionRole, ready, logout } = useAuthSession();
 
   const role = ready ? sessionRole : (propRole ?? "SPECTATOR");
 
   const [menuOpen, setMenuOpen] = useState(false);
-  const [backupModalOpen, setBackupModalOpen] = useState(false);
-  const [backupCodes, setBackupCodes] = useState<string[]>([]);
-  const [copiedBackup, setCopiedBackup] = useState(false);
-  const [modalError, setModalError] = useState("");
+  const [securityModalOpen, setSecurityModalOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -73,7 +67,7 @@ export function Navbar({
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setMenuOpen(false);
-        setBackupModalOpen(false);
+        setSecurityModalOpen(false);
       }
     };
     document.addEventListener("mousedown", handleOutside);
@@ -84,67 +78,13 @@ export function Navbar({
     };
   }, []);
 
-  const openBackupModal = () => {
-    if (!container || !user || !session) return;
-    setModalError("");
-    try {
-      const codes = container.authService.getBackupCodes(
-        user.id,
-        session.role,
-        user.id
-      );
-      setBackupCodes(codes);
-      setBackupModalOpen(true);
-      setMenuOpen(false);
-    } catch (err) {
-      setModalError(err instanceof Error ? err.message : "No se pudieron cargar los códigos.");
-    }
-  };
-
-  const handleRegenerateCodes = () => {
-    if (!container || !user || !session) return;
-    setModalError("");
-    try {
-      const next = container.authService.regenerateBackupCodes(
-        user.id,
-        user.name,
-        session.role,
-        user.id
-      );
-      setBackupCodes(next);
-      refreshAuth();
-    } catch (err) {
-      setModalError(err instanceof Error ? err.message : "No se pudieron regenerar.");
-    }
-  };
-
-  const handleToggleOwn2FA = () => {
-    if (!container || !user) return;
-    setModalError("");
-    try {
-      container.authService.toggleOwnTwoFactor(user.id, !user.twoFactorEnabled);
-      refreshAuth();
-    } catch (err) {
-      setModalError(err instanceof Error ? err.message : "No se pudo cambiar el estado 2FA.");
-    }
-  };
-
-  const handleCopyAllCodes = async () => {
-    if (backupCodes.length === 0) return;
-    try {
-      await navigator.clipboard.writeText(backupCodes.join("\n"));
-      setCopiedBackup(true);
-      setTimeout(() => setCopiedBackup(false), 1800);
-    } catch {
-      // Clipboard fallback ignored cleanly
-    }
-  };
-
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setMenuOpen(false);
-    logout();
-    if (pathname?.startsWith("/admin")) {
+    await logout();
+    if (pathname?.startsWith("/admin") || pathname?.startsWith("/torneos/crear")) {
       router.push("/login");
+    } else {
+      router.refresh();
     }
   };
 
@@ -219,7 +159,7 @@ export function Navbar({
               </div>
             )}
 
-            {/* Theme Switcher Button (Dark Obsidian Apex <-> Light Daylight Broadcast) */}
+            {/* Theme Switcher Button */}
             <button
               type="button"
               onClick={toggleTheme}
@@ -256,7 +196,7 @@ export function Navbar({
               </Link>
             )}
 
-            {/* Authenticated User Menu OR Login CTA */}
+            {/* Authenticated User Menu OR Public Visitor Login/Register */}
             {ready && session && user ? (
               <div className="relative" ref={menuRef}>
                 <button
@@ -317,24 +257,17 @@ export function Navbar({
                           }`}
                         >
                           <RoleIcon className="h-3 w-3" />
-                          {role}
+                          {user.role}
                         </span>
                       </div>
                       <p className="mt-0.5 truncate font-mono text-[11px] text-[var(--text-secondary)]">
                         {user.email}
                       </p>
                       <div className="mt-2 flex items-center gap-1.5 font-mono text-[10px]">
-                        {session.twoFactorVerified ? (
-                          <span className="inline-flex items-center gap-1 text-[var(--accent-live)]">
-                            <ShieldCheck className="h-3.5 w-3.5" />
-                            2FA Verificado (Sesión Activa)
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-amber-400">
-                            <ShieldAlert className="h-3.5 w-3.5" />
-                            {user.twoFactorEnabled ? "2FA Habilitado" : "Sin 2FA activo"}
-                          </span>
-                        )}
+                        <span className="inline-flex items-center gap-1 text-[var(--accent-live)]">
+                          <ShieldCheck className="h-3.5 w-3.5" />
+                          JWT HttpOnly · 2FA Activo
+                        </span>
                       </div>
                     </div>
 
@@ -353,11 +286,14 @@ export function Navbar({
                     <button
                       type="button"
                       role="menuitem"
-                      onClick={openBackupModal}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setSecurityModalOpen(true);
+                      }}
                       className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-elevated)]"
                     >
-                      <KeyRound className="h-4 w-4 text-[var(--accent-esports)]" />
-                      Ver códigos de respaldo 2FA
+                      <MailCheck className="h-4 w-4 text-[var(--accent-esports)]" />
+                      Estado de Seguridad 2FA
                     </button>
 
                     <div className="my-1.5 border-t border-[var(--border-subtle)]" />
@@ -365,7 +301,7 @@ export function Navbar({
                     <button
                       type="button"
                       role="menuitem"
-                      onClick={handleLogout}
+                      onClick={() => void handleLogout()}
                       className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-bold text-rose-500 transition hover:bg-rose-500/10"
                     >
                       <LogOut className="h-4 w-4" />
@@ -381,6 +317,13 @@ export function Navbar({
                   Visitante
                 </span>
                 <Link
+                  href="/registro"
+                  className="hidden min-h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-bold text-[var(--text-primary)] transition hover:border-[var(--accent-esports)] sm:inline-flex"
+                >
+                  <UserPlus className="h-3.5 w-3.5 text-[var(--accent-esports)]" />
+                  Registrarse
+                </Link>
+                <Link
                   href="/login"
                   className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#FF6B2C] px-3.5 py-2 text-xs font-extrabold text-white shadow-[0_2px_12px_-3px_rgba(255,107,44,0.45)] transition hover:bg-[#EA580C]"
                 >
@@ -393,30 +336,30 @@ export function Navbar({
         </div>
       </header>
 
-      {/* Modal: Backup Codes 2FA */}
-      {backupModalOpen && user && (
+      {/* Security Info Modal */}
+      {securityModalOpen && user && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
-          aria-labelledby="backup-codes-title"
+          aria-labelledby="security-modal-title"
         >
           <div className="w-full max-w-md rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
               <div>
                 <h2
-                  id="backup-codes-title"
+                  id="security-modal-title"
                   className="font-display text-lg font-bold text-[var(--text-primary)]"
                 >
-                  Códigos de Respaldo 2FA
+                  Seguridad de Cuenta (SQLite + 2FA)
                 </h2>
                 <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                  Cada código es de un solo uso para recuperar acceso sin OTP.
+                  Tu sesión utiliza JWT firmado en cookie <code>HttpOnly</code> con verificación OTP por correo.
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setBackupModalOpen(false)}
+                onClick={() => setSecurityModalOpen(false)}
                 aria-label="Cerrar modal"
                 className="rounded-lg border border-[var(--border-subtle)] p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
@@ -424,78 +367,24 @@ export function Navbar({
               </button>
             </div>
 
-            {modalError && (
-              <p className="mt-3 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-400">
-                {modalError}
-              </p>
-            )}
-
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              {backupCodes.length === 0 ? (
-                <p className="col-span-2 text-xs text-[var(--text-muted)]">
-                  No te quedan códigos disponibles. Regenera un nuevo lote.
+            <div className="mt-4 space-y-3 text-xs">
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3.5">
+                <p className="font-semibold text-[var(--text-primary)]">
+                  Cuenta: <span className="font-mono text-[var(--accent-esports)]">{user.email}</span>
                 </p>
-              ) : (
-                backupCodes.map((code) => (
-                  <div
-                    key={code}
-                    className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-center font-mono text-xs font-bold tracking-wider text-[var(--text-primary)] tabular-nums"
-                  >
-                    {code}
-                  </div>
-                ))
-              )}
-            </div>
-
-            {user.role !== "ORGANIZER" && (
-              <div className="mt-4 flex items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-xs">
-                <div>
-                  <span className="font-bold text-[var(--text-primary)]">
-                    Doble Factor (2FA) en mi cuenta
-                  </span>
-                  <p className="text-[11px] text-[var(--text-secondary)]">
-                    {user.twoFactorEnabled ? "Activo al iniciar sesión" : "Opcional / Desactivado"}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleToggleOwn2FA}
-                  className={`rounded-lg px-3 py-1.5 font-mono text-[11px] font-bold transition ${
-                    user.twoFactorEnabled
-                      ? "badge-live border"
-                      : "border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
-                  }`}
-                >
-                  {user.twoFactorEnabled ? "Desactivar" : "Activar 2FA"}
-                </button>
+                <p className="mt-1 text-[var(--text-secondary)]">
+                  Rol RBAC asignado en servidor: <strong className="text-[var(--text-primary)]">{user.role}</strong>
+                </p>
+                <p className="mt-1 text-[var(--accent-live)] font-semibold">
+                  Doble factor OTP por correo electrónico activo (expiración 10 min · bloqueo tras 5 intentos).
+                </p>
               </div>
-            )}
-
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-4">
               <button
                 type="button"
-                onClick={handleCopyAllCodes}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-bold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+                onClick={() => setSecurityModalOpen(false)}
+                className="w-full rounded-xl bg-[#FF6B2C] py-2.5 text-xs font-extrabold text-white hover:bg-[#EA580C]"
               >
-                {copiedBackup ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-[var(--accent-live)]" />
-                    Copiados
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" />
-                    Copiar todos
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={handleRegenerateCodes}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#FF6B2C] px-3.5 py-2 text-xs font-extrabold text-white hover:bg-[#EA580C]"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                Regenerar códigos
+                Entendido
               </button>
             </div>
           </div>

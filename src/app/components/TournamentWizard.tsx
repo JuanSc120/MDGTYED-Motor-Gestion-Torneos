@@ -44,7 +44,6 @@ import {
   UserRole,
   getBestOfCount,
 } from "@/domain/entities/types";
-import { MdgtyedContainer } from "@/infrastructure/MdgtyedContainer";
 import {
   DISCIPLINE_ACCENT_HEX,
   DisciplineLogo,
@@ -72,7 +71,6 @@ interface DraftParticipantItem {
 }
 
 interface TournamentWizardProps {
-  container: MdgtyedContainer;
   role: UserRole;
   initialFormat?: TournamentFormat;
 }
@@ -156,7 +154,6 @@ const DEMO_SPORT_PRESETS: Array<{
 ];
 
 export function TournamentWizard({
-  container,
   role,
   initialFormat,
 }: TournamentWizardProps) {
@@ -533,7 +530,7 @@ export function TournamentWizard({
     participants,
   ]);
 
-  const handleBuildTournament = () => {
+  const handleBuildTournament = async () => {
     setSubmitError("");
     if (!validation.valid) {
       setSubmitError(validation.errors.join(" "));
@@ -545,34 +542,25 @@ export function TournamentWizard({
       const actorName = organizer.trim() || "Organizador MDGTYED";
       const initialParticipants = configureLater
         ? []
-        : participants.map(
-            (p, idx) =>
-              new Participant({
-                id: p.id,
-                name: p.name,
-                shortName: p.shortName,
-                tag: p.tag,
-                primaryColor: p.primaryColor,
-                secondaryColor: p.secondaryColor,
-                crestStyle: p.crestStyle,
-                crestIcon: p.crestIcon,
-                customLogoUrl: p.customLogoUrl,
-                seed: idx + 1,
-                players: p.players.map(
-                  (pl, pIdx) =>
-                    new Player({
-                      id: `${p.id}_p${pIdx + 1}`,
-                      name: pl,
-                      participantId: p.id,
-                      number: pIdx + 1,
-                      ign: category === "ESPORTS" ? pl : undefined,
-                    })
-                ),
-              })
-          );
+        : participants.map((p, idx) => ({
+            id: p.id,
+            name: p.name,
+            shortName: p.shortName,
+            tag: p.tag,
+            primaryColor: p.primaryColor,
+            secondaryColor: p.secondaryColor,
+            crestStyle: p.crestStyle,
+            crestIcon: p.crestIcon,
+            customLogoUrl: p.customLogoUrl,
+            seed: idx + 1,
+            players: p.players,
+          }));
 
-      const created = container.tournamentService.createTournament(
-        {
+      const res = await fetch("/api/tournaments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
           name: name.trim(),
           organizer: actorName,
           isPublished,
@@ -590,33 +578,20 @@ export function TournamentWizard({
           disciplineConfig,
           initialParticipants,
           openRegistrationImmediately: openRegistrationAfterBuild || autoSeedMatches,
-        },
-        actorName,
-        role
-      );
+          autoSeedMatches: autoSeedMatches && initialParticipants.length >= minParticipants,
+        }),
+      });
 
-      if (autoSeedMatches && initialParticipants.length >= minParticipants) {
-        container.participantService.closeRegistration(created.id, actorName, role);
-        container.participantService.generateFixture(created.id, actorName, role);
-        container.participantService.startTournament(created.id, actorName, role);
+      const data = (await res.json()) as {
+        error?: string;
+        tournament?: { id: string };
+      };
 
-        const loaded = container.tournamentRepo.findById(created.id)!;
-        const playable = loaded.getMatches().filter((m) => !m.isBye && m.homeParticipantId && m.awayParticipantId);
-        const toSimulate = playable.slice(0, Math.min(2, playable.length));
-        toSimulate.forEach((m, idx) => {
-          container.scoreService.startMatch(created.id, m.id, actorName, "REFEREE");
-          const winHome = idx % 2 === 0;
-          const bo = getBestOfCount(seriesFormat);
-          const homeFinal = bo >= 3 ? (winHome ? 2 : 1) : winHome ? 3 : 1;
-          const awayFinal = bo >= 3 ? (winHome ? 1 : 2) : winHome ? 1 : 2;
-          container.scoreService.finishMatch(created.id, m.id, actorName, "REFEREE", {
-            home: homeFinal,
-            away: awayFinal,
-          });
-        });
+      if (!res.ok || !data.tournament?.id) {
+        throw new Error(data.error ?? "No se pudo guardar el torneo en SQLite.");
       }
 
-      router.push(`/torneos/${created.id}`);
+      router.push(`/torneos/${data.tournament.id}`);
     } catch (err) {
       setSubmitError(
         err instanceof Error ? err.message : "Error al construir el torneo."

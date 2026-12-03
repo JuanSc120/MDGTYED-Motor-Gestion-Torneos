@@ -67,11 +67,21 @@ src/
 
 ---
 
-## Persistencia y Datos Iniciales (`SeedDataInitializer`)
+## Persistencia SQLite (Prisma) y Datos Iniciales
 
-El frontend utiliza `LocalStorageTournamentRepository` y `LocalStorageAuditRepository` (con fallback automático en memoria para SSR y pruebas). Si no existen datos previos, `SeedDataInitializer` precarga dos torneos de demostración listos para operar:
+El proyecto persiste usuarios, códigos OTP 2FA, torneos y auditoría en **SQLite** mediante **Prisma ORM** (`prisma/schema.prisma`, modelos `User`, `VerificationCode`, `TournamentRecord`, `AuditLogRecord`), manteniendo `src/domain/` completamente puro sin dependencias externas.
+
+Si la tabla `TournamentRecord` está vacía, `prisma/seed.ts` (`npx prisma db seed`) precarga:
 1. **Copa Universitaria de Fútbol 2026** (Fútbol · Liga · En Curso · partidos jugados y tabla activa).
 2. **VCT Masters Kickoff — Valorant** (Esports · Doble Eliminación Bo3 · En Curso · Upper Bracket, Lower Bracket, Grand Final y estadísticas KDA).
+
+### Cuentas de Prueba Precargadas (Contraseña común: `Mdgt2026*`)
+
+| Correo | Rol RBAC | Permisos |
+| :--- | :--- | :--- |
+| `admin@mdgtyed.edu.co` | `ORGANIZER` | Acceso total (`/admin`, creación/edición/cierre de torneos, reglas y planillero) |
+| `arbitro@mdgtyed.edu.co` | `SCOREKEEPER` | Operación de planillero en vivo (marcadores y eventos; sin creación ni administración) |
+| `espectador@mdgtyed.edu.co` | `SPECTATOR` | Solo lectura de torneos publicados (el servidor bloquea mutaciones con HTTP `403`) |
 
 ---
 
@@ -87,26 +97,49 @@ El documento completo de especificación se encuentra en [`./docs/srs/MDGTYED_SR
 
 ---
 
-## Instalación, Ejecución y Pruebas
+## Configuración `.env`, Base de Datos y Ejecución
 
 ### Requisitos previos
 - Node.js 20+ y npm
 
-### Instalación
+### 1. Variables de entorno (`.env`)
+Copia `.env.example` a `.env` (nunca subas `.env` ni credenciales reales al repositorio):
+
+```env
+DATABASE_URL="file:./dev.db"
+JWT_SECRET="genera-un-secreto-aleatorio-seguro"
+SMTP_HOST="smtp.gmail.com"
+SMTP_PORT="465"
+SMTP_SECURE="true"
+SMTP_USER="tu-correo@gmail.com"
+SMTP_PASS="tu-app-password-gmail"
+SMTP_FROM="MDGTYED Torneos <tu-correo@gmail.com>"
+```
+
+> **Correo 2FA (Gmail SMTP + Respaldo Ethereal):** Cuando `SMTP_USER` y `SMTP_PASS` están configurados con una App Password de Gmail, el sistema envía códigos OTP reales de 6 dígitos por SMTP SSL (puerto `465`). Si la red local bloquea la salida SMTP, `EmailService` activa automáticamente una cuenta temporal en Ethereal e imprime la URL de vista previa y el código en consola.
+
+### 2. Instalación, migración y seed
 ```bash
 npm install
+npx prisma generate
+npx prisma db push
+npx prisma db seed
 ```
 
-### Ejecución en desarrollo
+### 3. Ejecución en desarrollo y visor de base de datos
 ```bash
+# Abrir aplicación web en http://localhost:3000
 npm run dev
-```
-Abrir `http://localhost:3000` en el navegador.
 
-### Pruebas automatizadas (`CP-01` a `CP-18` + Esports) y compilación
+# Abrir visor visual de tablas SQLite (User, VerificationCode, TournamentRecord, AuditLogRecord)
+npx prisma studio
+```
+
+### 4. Pruebas automatizadas, verificación E2E y compilación
 ```bash
 npm test
 npm run typecheck
 npm run lint
 npm run build
+npx tsx scripts/verify-e2e.ts
 ```
