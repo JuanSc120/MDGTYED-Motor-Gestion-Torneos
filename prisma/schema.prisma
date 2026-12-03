@@ -12,13 +12,14 @@ model User {
   name             String
   email            String             @unique
   passwordHash     String
-  role             String             @default("SPECTATOR")
+  role             String             @default("USER")
   twoFactorEnabled Boolean            @default(true)
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
 
   verificationCodes VerificationCode[]
   tournaments       TournamentRecord[]
+  staffAssignments  TournamentStaff[]
   auditLogs         AuditLogRecord[]
 }
 
@@ -53,10 +54,24 @@ model TournamentRecord {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  owner     User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner     User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  staff     TournamentStaff[]
   auditLogs AuditLogRecord[]
 
   @@index([isPublished, state])
+}
+
+model TournamentStaff {
+  id           String   @id @default(cuid())
+  tournamentId String
+  userId       String
+  role         String   @default("SCOREKEEPER")
+  createdAt    DateTime @default(now())
+
+  tournament TournamentRecord @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tournamentId, userId])
 }
 
 model AuditLogRecord {

@@ -45,10 +45,10 @@ import { TeamCrest } from "@/components/TeamCrest";
 import { PatternBadge } from "@/components/branding/PatternBadge";
 import { HeroInteractiveBracket } from "./components/HeroInteractiveBracket";
 import { Navbar } from "./components/Navbar";
-import { ROLE_LABELS, STATUS_BADGES } from "./components/types";
+import { STATUS_BADGES } from "./components/types";
 import { useAuthSession, useTournamentsFeed } from "./components/useMdgtyedStore";
 
-type CategoryFilter = "ALL" | DisciplineCategory;
+type CategoryFilter = "ALL" | "MINE" | DisciplineCategory;
 type FormatCatalogTab = "BASIC" | "ADVANCED";
 
 interface FormatCatalogItem {
@@ -125,7 +125,7 @@ const FORMAT_CATALOG: readonly FormatCatalogItem[] = [
 ];
 
 export default function DashboardPage() {
-  const { role, session, user } = useAuthSession();
+  const { role, session } = useAuthSession();
   const { loading, summaries: allSummaries } = useTournamentsFeed();
   const [filter, setFilter] = useState<CategoryFilter>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
@@ -152,7 +152,11 @@ export default function DashboardPage() {
   const summaries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return allSummaries.filter((t) => {
-      if (filter !== "ALL" && t.category !== filter) return false;
+      if (filter === "MINE") {
+        if (!t.isOwner && t.effectiveRole !== "SCOREKEEPER") return false;
+      } else if (filter !== "ALL" && t.category !== filter) {
+        return false;
+      }
       if (!q) return true;
       const meta = DISCIPLINE_CATALOG[t.disciplineId];
       return (
@@ -167,6 +171,7 @@ export default function DashboardPage() {
   const counts = useMemo(
     () => ({
       all: allSummaries.length,
+      mine: allSummaries.filter((t) => t.isOwner || t.effectiveRole === "SCOREKEEPER").length,
       sports: allSummaries.filter((t) => t.category === "TRADITIONAL_SPORT").length,
       esports: allSummaries.filter((t) => t.category === "ESPORTS").length,
     }),
@@ -195,11 +200,12 @@ export default function DashboardPage() {
             <div className="flex items-center gap-2.5">
               <ShieldCheck className="h-4 w-4 shrink-0" />
               <span>
-                Bienvenido, <strong>{welcomeBanner.userName}</strong>. Sesión iniciada con
-                rol{" "}
+                Bienvenido, <strong>{welcomeBanner.userName}</strong>. Sesión verificada con
+                acceso de{" "}
                 <strong>
-                  {ROLE_LABELS[welcomeBanner.role as keyof typeof ROLE_LABELS] ??
-                    welcomeBanner.role}
+                  {welcomeBanner.role === "ADMIN"
+                    ? "Administrador Global"
+                    : "Organizador de Torneos"}
                 </strong>
                 .
               </span>
@@ -214,19 +220,22 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {role !== "ORGANIZER" && (
+        {!session && (
           <div className="badge-open flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 text-xs font-medium">
             <div className="flex items-center gap-3">
               <ShieldAlert className="h-4 w-4 shrink-0 text-[var(--accent-esports)]" />
               <span>
-                {role === "SPECTATOR"
-                  ? session && user
-                    ? `Sesión de ${user.name} (Espectador): visualización 100 % de solo lectura sobre competiciones publicadas.`
-                    : "Modo Visitante / Espectador activo: visualización de solo lectura sobre competiciones publicadas."
-                  : `Sesión de ${user?.name ?? "Árbitro"} (Planillero / Árbitro): puedes operar marcadores y eventos dentro de cada torneo; /admin y creación pertenecen al Organizador.`}
+                Explora competiciones públicas en tiempo real o inicia sesión gratis para crear,
+                administrar y operar tus propios torneos deportivos o de Esports.
               </span>
             </div>
-            {!session && (
+            <div className="flex items-center gap-2">
+              <Link
+                href="/registro"
+                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 font-bold text-[var(--text-primary)] transition hover:border-[var(--accent-esports)]"
+              >
+                Registrarse Gratis
+              </Link>
               <Link
                 href="/login"
                 className="inline-flex items-center gap-1.5 rounded-md bg-[#FF6B2C] px-3 py-1 font-bold text-white transition hover:bg-[#EA580C]"
@@ -234,7 +243,7 @@ export default function DashboardPage() {
                 <LogIn className="h-3.5 w-3.5" />
                 Iniciar Sesión
               </Link>
-            )}
+            </div>
           </div>
         )}
 
@@ -262,26 +271,16 @@ export default function DashboardPage() {
             </p>
 
             <div className="flex flex-wrap items-center gap-3">
-              {role === "ORGANIZER" ? (
-                <Link
-                  href="/torneos/crear"
-                  className="inline-flex min-h-12 items-center gap-2 rounded-lg bg-[#FF6B2C] px-6 py-3 text-sm font-extrabold text-white shadow-[0_8px_24px_-6px_rgba(255,107,44,0.45)] transition hover:bg-[#EA580C]"
-                >
-                  <Plus className="h-4 w-4 stroke-[2.5]" />
-                  Crear Torneo Gratis
-                </Link>
-              ) : (
-                <Link
-                  href="/login?redirect=/torneos/crear"
-                  className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-xs font-bold text-[var(--text-secondary)] transition hover:border-[#FF6B2C] hover:text-[#FF6B2C]"
-                >
-                  <LogIn className="h-4 w-4" />
-                  Inicia sesión como Organizador para crear
-                </Link>
-              )}
+              <Link
+                href={session ? "/torneos/crear" : "/login?next=/torneos/crear"}
+                className="inline-flex min-h-12 items-center gap-2 rounded-lg bg-[#FF6B2C] px-6 py-3 text-sm font-extrabold text-white shadow-[0_8px_24px_-6px_rgba(255,107,44,0.45)] transition hover:bg-[#EA580C]"
+              >
+                <Plus className="h-4 w-4 stroke-[2.5]" />
+                Crear Torneo Gratis
+              </Link>
 
               <Link
-                href={role === "ORGANIZER" ? "/torneos/crear?format=DOUBLE_ELIMINATION" : "#formatos"}
+                href={session ? "/torneos/crear?format=DOUBLE_ELIMINATION" : "#formatos"}
                 className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3 text-sm font-bold text-[var(--text-primary)] shadow-[var(--shadow-card)] transition hover:border-[var(--accent-esports)] hover:text-[var(--accent-esports)]"
               >
                 <GitBranch className="h-4 w-4 text-[var(--accent-esports)]" />
@@ -316,7 +315,7 @@ export default function DashboardPage() {
                 Explorador de Torneos Activos
               </h2>
               <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                Competiciones universitarias, ligas locales y circuitos Esports listos para
+                Competiciones de comunidades, ligas locales y circuitos Esports listos para
                 operar o consultar.
               </p>
             </div>
@@ -341,6 +340,15 @@ export default function DashboardPage() {
                 {(
                   [
                     { id: "ALL", label: `Todos (${counts.all})`, icon: Swords },
+                    ...(session
+                      ? [
+                          {
+                            id: "MINE" as const,
+                            label: `Mis Torneos (${counts.mine})`,
+                            icon: ShieldCheck,
+                          },
+                        ]
+                      : []),
                     {
                       id: "TRADITIONAL_SPORT",
                       label: `Deportes Tradicionales (${counts.sports})`,
@@ -432,20 +440,32 @@ export default function DashboardPage() {
                             />
                             <DisciplineLogo disciplineId={item.disciplineId} size={32} />
                           </div>
-                          <span
-                            className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase backdrop-blur-md ${
-                              item.status === "IN_PROGRESS"
-                                ? "border-emerald-400/50 bg-emerald-950/80 text-emerald-200"
-                                : item.status === "REGISTRATION_OPEN"
-                                  ? "border-sky-400/50 bg-sky-950/80 text-sky-200"
-                                  : "border-white/25 bg-black/70 text-white"
-                            }`}
-                          >
-                            {item.status === "IN_PROGRESS" && (
-                              <span className="mr-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-[#10B981]" />
+                          <div className="flex flex-wrap items-center justify-end gap-1.5">
+                            {item.isOwner && (
+                              <span className="rounded-full border border-[#FF6B2C]/60 bg-[#FF6B2C]/90 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-white">
+                                Tuyo
+                              </span>
                             )}
-                            {badge.label}
-                          </span>
+                            {!item.isOwner && item.effectiveRole === "SCOREKEEPER" && (
+                              <span className="rounded-full border border-cyan-400/60 bg-cyan-950/85 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-cyan-200">
+                                Planillero
+                              </span>
+                            )}
+                            <span
+                              className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase backdrop-blur-md ${
+                                item.status === "IN_PROGRESS"
+                                  ? "border-emerald-400/50 bg-emerald-950/80 text-emerald-200"
+                                  : item.status === "REGISTRATION_OPEN"
+                                    ? "border-sky-400/50 bg-sky-950/80 text-sky-200"
+                                    : "border-white/25 bg-black/70 text-white"
+                              }`}
+                            >
+                              {item.status === "IN_PROGRESS" && (
+                                <span className="mr-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-[#10B981]" />
+                              )}
+                              {badge.label}
+                            </span>
+                          </div>
                         </div>
 
                         <div className="relative z-10">
@@ -840,7 +860,7 @@ export default function DashboardPage() {
               <div className="mt-4 flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2.5 text-xs">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-[var(--accent-live)]" />
-                  <span className="font-semibold text-[var(--text-primary)]">Bienestar IUC · Verified</span>
+                  <span className="font-semibold text-[var(--text-primary)]">HyperCore · Verified</span>
                 </div>
                 <span className="font-mono text-[10px] text-[var(--text-secondary)]">4 Partners</span>
               </div>

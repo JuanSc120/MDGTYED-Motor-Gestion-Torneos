@@ -10,13 +10,13 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
-  Gavel,
   Globe,
   Lock,
   Mail,
   Moon,
   ShieldCheck,
   Sun,
+  Trophy,
   UserPlus,
   Users,
 } from "lucide-react";
@@ -36,65 +36,6 @@ interface PendingChallengeState {
   delivery?: OtpDeliveryMeta | null;
 }
 
-interface DemoQuickRoleCard {
-  role: "ORGANIZER" | "SCOREKEEPER" | "SPECTATOR";
-  tier: string;
-  title: string;
-  email: string;
-  password: string;
-  twoFactorLabel: string;
-  description: string;
-  permissions: string[];
-  accentBorder: string;
-  accentText: string;
-  accentBg: string;
-}
-
-const DEMO_ACCESS_CARDS: readonly DemoQuickRoleCard[] = [
-  {
-    role: "ORGANIZER",
-    tier: "TIER 1",
-    title: "Organizador / Admin",
-    email: "admin@mdgtyed.edu.co",
-    password: "Mdgt2026*",
-    twoFactorLabel: "2FA OTP Real",
-    description:
-      "Control total en SQLite de torneos, llaves, reglas Strategy, usuarios y consola /admin.",
-    permissions: ["Panel /admin", "Gestión Usuarios y 2FA", "Ciclo de vida completo"],
-    accentBorder: "border-[#FF6B2C]/45",
-    accentText: "text-[#FF6B2C]",
-    accentBg: "bg-[#FF6B2C]/12",
-  },
-  {
-    role: "SCOREKEEPER",
-    tier: "TIER 2",
-    title: "Planillero / Árbitro",
-    email: "arbitro@mdgtyed.edu.co",
-    password: "Mdgt2026*",
-    twoFactorLabel: "2FA OTP Real",
-    description:
-      "Operación en servidor de planillero en vivo, marcadores y eventos; creación restringida.",
-    permissions: ["Planillero en vivo", "Actas y eventos", "Sin acceso a /admin"],
-    accentBorder: "border-[var(--accent-esports)]/45",
-    accentText: "text-[var(--accent-esports)]",
-    accentBg: "bg-[var(--accent-esports)]/12",
-  },
-  {
-    role: "SPECTATOR",
-    tier: "TIER 3",
-    title: "Espectador",
-    email: "espectador@mdgtyed.edu.co",
-    password: "Mdgt2026*",
-    twoFactorLabel: "2FA OTP Real",
-    description:
-      "Consulta pública de brackets, tablas, estadísticas por jugador y exportación CSV/JSON.",
-    permissions: ["Torneos publicados", "Brackets y tablas", "Lectura protegida RBAC"],
-    accentBorder: "border-[var(--border-strong)]",
-    accentText: "text-[var(--text-primary)]",
-    accentBg: "bg-[var(--bg-elevated)]",
-  },
-];
-
 function sanitizeRedirect(raw: string | null): string | null {
   if (!raw) return null;
   if (!raw.startsWith("/") || raw.startsWith("//")) return null;
@@ -104,7 +45,9 @@ function sanitizeRedirect(raw: string | null): string | null {
 function LoginPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTarget = sanitizeRedirect(searchParams.get("redirect"));
+  const redirectTarget = sanitizeRedirect(
+    searchParams.get("next") ?? searchParams.get("redirect")
+  );
 
   const { theme, toggleTheme } = useTheme();
 
@@ -129,7 +72,7 @@ function LoginPageContent() {
     }
     notifyAuthChanged();
 
-    if (role === "ORGANIZER") {
+    if (role === "ADMIN") {
       router.push(redirectTarget ?? "/admin");
       router.refresh();
       return;
@@ -141,16 +84,6 @@ function LoginPageContent() {
     }
     router.push("/");
     router.refresh();
-  };
-
-  const handleQuickFill = (card: DemoQuickRoleCard) => {
-    setChallenge(null);
-    setErrorMessage("");
-    setInfoMessage(
-      `Credenciales de ${card.title} cargadas (${card.email}). Pulsa "Continuar y enviar OTP" para recibir tu código 2FA.`
-    );
-    setEmail(card.email);
-    setPassword(card.password);
   };
 
   const handleStepOneSubmit = async (e: React.FormEvent) => {
@@ -187,7 +120,7 @@ function LoginPageContent() {
         maskedEmail: data.maskedEmail ?? email.trim(),
         expiresAt: data.expiresAt ?? new Date(Date.now() + 10 * 60_000).toISOString(),
         userName: data.userName ?? "Usuario",
-        role: data.role ?? "SPECTATOR",
+        role: data.role ?? "USER",
         attemptsRemaining: 5,
         delivery: data.delivery ?? null,
       });
@@ -327,7 +260,7 @@ function LoginPageContent() {
               className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-bold text-[var(--text-primary)] transition hover:border-[var(--accent-esports)]"
             >
               <UserPlus className="h-3.5 w-3.5 text-[var(--accent-esports)]" />
-              Crear Cuenta
+              Crear Cuenta Gratis
             </Link>
             <button
               type="button"
@@ -352,7 +285,6 @@ function LoginPageContent() {
       </header>
 
       <main className="mx-auto grid min-h-[calc(100vh-65px)] max-w-[1440px] items-center gap-8 px-4 py-8 sm:px-6 lg:grid-cols-12 lg:px-10">
-        {/* Left Column: Arena Showcase + RBAC Summary */}
         <section className="space-y-6 lg:col-span-5">
           <div className="relative overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-card)] sm:p-8">
             <DisciplineBackdrop
@@ -363,28 +295,35 @@ function LoginPageContent() {
             <div className="relative z-10 space-y-4">
               <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/55 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-300 backdrop-blur-xs">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                SQLITE + PRISMA · JWT HTTPONLY + GMAIL 2FA
+                PLATAFORMA ABIERTA · 2FA POR CORREO
               </div>
               <h1 className="font-display text-2xl font-bold uppercase leading-tight text-white sm:text-3xl">
-                CONTROL DE ACCESO COMPETITIVO EN SERVIDOR
+                ORGANIZA TUS TORNEOS SIN FRICCIÓN
               </h1>
               <p className="text-xs leading-relaxed text-slate-200/90 sm:text-sm">
-                Todas las operaciones administrativas y del planillero se autentican contra SQLite con{" "}
-                <strong>JWT HttpOnly</strong> y verificación de código OTP real de 6 dígitos enviado por correo electrónico.
+                Inicia sesión con tu cuenta personal para crear competiciones deportivas o de
+                Esports, invitar planilleros de confianza a tus torneos y proteger tu acceso con
+                códigos OTP reales por correo electrónico.
               </p>
 
-              <div className="grid grid-cols-3 gap-2 pt-2 font-mono text-[10px]">
-                <div className="rounded-lg border border-white/15 bg-black/55 p-2.5 text-white backdrop-blur-xs">
-                  <span className="block font-bold text-[#FF6B2C]">ORGANIZER</span>
-                  <span className="mt-0.5 block text-slate-300">Admin + /admin</span>
+              <div className="grid grid-cols-2 gap-2.5 pt-2 font-mono text-[10px]">
+                <div className="rounded-lg border border-white/15 bg-black/55 p-3 text-white backdrop-blur-xs">
+                  <span className="flex items-center gap-1.5 font-bold text-[#FF6B2C]">
+                    <Trophy className="h-3.5 w-3.5" />
+                    PROPIETARIO
+                  </span>
+                  <span className="mt-1 block text-slate-300">
+                    Crea tus torneos, gestiona llaves y reglas
+                  </span>
                 </div>
-                <div className="rounded-lg border border-white/15 bg-black/55 p-2.5 text-white backdrop-blur-xs">
-                  <span className="block font-bold text-cyan-300">SCOREKEEPER</span>
-                  <span className="mt-0.5 block text-slate-300">Planillero vivo</span>
-                </div>
-                <div className="rounded-lg border border-white/15 bg-black/55 p-2.5 text-white backdrop-blur-xs">
-                  <span className="block font-bold text-emerald-300">SPECTATOR</span>
-                  <span className="mt-0.5 block text-slate-300">Solo lectura</span>
+                <div className="rounded-lg border border-white/15 bg-black/55 p-3 text-white backdrop-blur-xs">
+                  <span className="flex items-center gap-1.5 font-bold text-cyan-300">
+                    <Users className="h-3.5 w-3.5" />
+                    STAFF INVITADO
+                  </span>
+                  <span className="mt-1 block text-slate-300">
+                    Delega planilleros por torneo vía email
+                  </span>
                 </div>
               </div>
             </div>
@@ -397,7 +336,7 @@ function LoginPageContent() {
                   ¿Solo deseas consultar tablas y brackets?
                 </p>
                 <p className="text-xs text-[var(--text-secondary)]">
-                  Los torneos públicos en SQLite son accesibles sin sesión como visitante.
+                  Los torneos públicos son visibles en modo lectura sin iniciar sesión.
                 </p>
               </div>
               <Link
@@ -411,8 +350,7 @@ function LoginPageContent() {
           </div>
         </section>
 
-        {/* Right Column: Login + 2FA OTP + Demo Role Cards */}
-        <section className="space-y-6 lg:col-span-7">
+        <section className="lg:col-span-7">
           <AnimatePresence mode="wait">
             {challenge ? (
               <TwoFactorStep
@@ -440,177 +378,118 @@ function LoginPageContent() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.2 }}
-                className="space-y-6"
+                className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-card)] sm:p-8"
               >
-                <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-card)] sm:p-7">
-                  <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
-                    <div>
-                      <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#FF6B2C]">
-                        PASO 1 · CREDENCIALES EN SERVIDOR
-                      </span>
-                      <h2 className="font-display text-xl font-bold text-[var(--text-primary)]">
-                        Acceso al Centro Competitivo
-                      </h2>
-                    </div>
-
-                    <Link
-                      href="/registro"
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-bold text-[var(--accent-esports)] transition hover:border-[var(--accent-esports)]"
-                    >
-                      <UserPlus className="h-3.5 w-3.5" />
-                      Registrarse
-                    </Link>
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+                  <div>
+                    <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#FF6B2C]">
+                      PASO 1 · CREDENCIALES EN SERVIDOR
+                    </span>
+                    <h2 className="font-display text-xl font-bold text-[var(--text-primary)]">
+                      Iniciar Sesión en MDGTYED
+                    </h2>
                   </div>
 
-                  <form onSubmit={handleStepOneSubmit} className="space-y-4">
-                    <div>
-                      <label
-                        htmlFor="login-email"
-                        className="mb-1.5 block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]"
-                      >
-                        Correo Electrónico
-                      </label>
-                      <div className="relative">
-                        <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
-                        <input
-                          id="login-email"
-                          type="email"
-                          required
-                          autoComplete="email"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          placeholder="admin@mdgtyed.edu.co"
-                          className="min-h-11 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] pl-10 pr-4 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[#FF6B2C] focus:outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="login-password"
-                        className="mb-1.5 block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]"
-                      >
-                        Contraseña
-                      </label>
-                      <div className="relative">
-                        <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
-                        <input
-                          id="login-password"
-                          type={showPassword ? "text" : "password"}
-                          required
-                          autoComplete="current-password"
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          placeholder="••••••••"
-                          className="min-h-11 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] pl-10 pr-11 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[#FF6B2C] focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword((v) => !v)}
-                          aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                        >
-                          {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </button>
-                      </div>
-                    </div>
-
-                    {infoMessage && (
-                      <div
-                        role="status"
-                        className="badge-open flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium"
-                      >
-                        <CheckCircle2 className="h-4 w-4 shrink-0" />
-                        <span>{infoMessage}</span>
-                      </div>
-                    )}
-
-                    {errorMessage && (
-                      <div
-                        role="alert"
-                        className="badge-match-live flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold"
-                      >
-                        <ShieldCheck className="h-4 w-4 shrink-0" />
-                        <span>{errorMessage}</span>
-                      </div>
-                    )}
-
-                    <button
-                      type="submit"
-                      disabled={submitting}
-                      className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#FF6B2C] px-5 py-2.5 font-display text-sm font-bold text-white shadow-[0_8px_22px_-6px_rgba(255,107,44,0.45)] transition hover:bg-[#EA580C] disabled:opacity-55"
-                    >
-                      <span>{submitting ? "Enviando código OTP..." : "Continuar y enviar OTP"}</span>
-                      <ArrowRight className="h-4 w-4" />
-                    </button>
-                  </form>
+                  <Link
+                    href="/registro"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-bold text-[var(--accent-esports)] transition hover:border-[var(--accent-esports)]"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" />
+                    Registrarse
+                  </Link>
                 </div>
 
-                {/* Quick Role Cards (SQLite Seed Accounts) */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Users className="h-4 w-4 text-[#FF6B2C]" />
-                      <h3 className="font-display text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                        Cuentas Demo Precargadas en SQLite (Autocompletar)
-                      </h3>
+                <form onSubmit={handleStepOneSubmit} className="space-y-4">
+                  <div>
+                    <label
+                      htmlFor="login-email"
+                      className="mb-1.5 block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]"
+                    >
+                      Correo Electrónico
+                    </label>
+                    <div className="relative">
+                      <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+                      <input
+                        id="login-email"
+                        type="email"
+                        required
+                        autoComplete="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="tucorreo@dominio.com"
+                        className="min-h-11 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] pl-10 pr-4 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[#FF6B2C] focus:outline-none"
+                      />
                     </div>
-                    <span className="font-mono text-[10px] text-[var(--text-muted)]">
-                      Clave: Mdgt2026*
-                    </span>
                   </div>
 
-                  <div className="grid gap-3 md:grid-cols-3">
-                    {DEMO_ACCESS_CARDS.map((card) => {
-                      const Icon =
-                        card.role === "ORGANIZER"
-                          ? ShieldCheck
-                          : card.role === "SCOREKEEPER"
-                            ? Gavel
-                            : Eye;
-                      return (
-                        <div
-                          key={card.role}
-                          className={`flex flex-col justify-between rounded-xl border bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-card)] transition hover:border-[#FF6B2C]/60 ${card.accentBorder}`}
-                        >
-                          <div className="space-y-2">
-                            <div className="flex items-center justify-between gap-2">
-                              <span
-                                className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase ${card.accentBg} ${card.accentText} ${card.accentBorder}`}
-                              >
-                                <Icon className="h-3 w-3" />
-                                {card.tier}
-                              </span>
-                              <span className="badge-live rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold">
-                                {card.twoFactorLabel}
-                              </span>
-                            </div>
-                            <h4 className="font-display text-sm font-bold text-[var(--text-primary)]">
-                              {card.title}
-                            </h4>
-                            <p className="text-[11px] leading-snug text-[var(--text-secondary)]">
-                              {card.description}
-                            </p>
-                          </div>
-
-                          <div className="mt-3 space-y-2 border-t border-[var(--border-subtle)] pt-3">
-                            <div className="font-mono text-[10px] text-[var(--text-muted)]">
-                              <span className="block truncate text-[var(--text-primary)]">
-                                {card.email}
-                              </span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => handleQuickFill(card)}
-                              className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs font-bold text-[var(--text-primary)] transition hover:border-[#FF6B2C] hover:bg-[#FF6B2C] hover:text-white"
-                            >
-                              Usar Credenciales
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
+                  <div>
+                    <label
+                      htmlFor="login-password"
+                      className="mb-1.5 block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]"
+                    >
+                      Contraseña
+                    </label>
+                    <div className="relative">
+                      <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+                      <input
+                        id="login-password"
+                        type={showPassword ? "text" : "password"}
+                        required
+                        autoComplete="current-password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="••••••••"
+                        className="min-h-11 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] pl-10 pr-11 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[#FF6B2C] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((v) => !v)}
+                        aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                      >
+                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
                   </div>
+
+                  {infoMessage && (
+                    <div
+                      role="status"
+                      className="badge-open flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium"
+                    >
+                      <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      <span>{infoMessage}</span>
+                    </div>
+                  )}
+
+                  {errorMessage && (
+                    <div
+                      role="alert"
+                      className="badge-match-live flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold"
+                    >
+                      <ShieldCheck className="h-4 w-4 shrink-0" />
+                      <span>{errorMessage}</span>
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#FF6B2C] px-5 py-2.5 font-display text-sm font-bold text-white shadow-[0_8px_22px_-6px_rgba(255,107,44,0.45)] transition hover:bg-[#EA580C] disabled:opacity-55"
+                  >
+                    <span>{submitting ? "Enviando código OTP..." : "Continuar y enviar OTP"}</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </form>
+
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-4 text-xs text-[var(--text-secondary)]">
+                  <span>¿Aún no tienes cuenta en la plataforma?</span>
+                  <Link
+                    href="/registro"
+                    className="font-bold text-[#FF6B2C] hover:underline"
+                  >
+                    Crear cuenta gratis y organizar torneos →
+                  </Link>
                 </div>
               </motion.div>
             )}

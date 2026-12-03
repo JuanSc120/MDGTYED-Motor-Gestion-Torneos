@@ -48,7 +48,7 @@ export async function verifySessionToken(token: string): Promise<SessionPayload 
       userId,
       email,
       name: name || email,
-      role: normalizeAppRole(typeof payload.role === "string" ? payload.role : "SPECTATOR"),
+      role: normalizeAppRole(typeof payload.role === "string" ? payload.role : "USER"),
       twoFactorVerified: Boolean(payload.twoFactorVerified),
     };
   } catch {

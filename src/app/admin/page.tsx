@@ -31,13 +31,12 @@ import {
   SerializedTournament,
 } from "@/infrastructure/repositories/InMemoryTournamentRepository";
 import { MdgtyedBrandLogo } from "@/components/BrandLogos";
-import { ROLE_LABELS } from "@/app/components/types";
 import { useAuthSession } from "@/app/components/useMdgtyedStore";
 import { useTheme } from "@/app/components/useTheme";
 import { AdminAuditModule } from "./components/AdminAuditModule";
 import { AdminOverviewModule } from "./components/AdminOverviewModule";
 import { AdminTournamentsModule } from "./components/AdminTournamentsModule";
-import { AdminUsersModule } from "./components/AdminUsersModule";
+import { AdminUserItem, AdminUsersModule } from "./components/AdminUsersModule";
 
 type AdminModuleId = "overview" | "tournaments" | "users" | "audit";
 
@@ -72,18 +71,18 @@ export default function AdminDashboardPage() {
   const [errorMessage, setErrorMessage] = useState("");
 
   const [serializedTournaments, setSerializedTournaments] = useState<SerializedTournament[]>([]);
-  const [users, setUsers] = useState<SafeUser[]>([]);
+  const [adminUsers, setAdminUsers] = useState<AdminUserItem[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
 
   useEffect(() => {
     if (!ready) return;
-    if (!session || (session.role === "ORGANIZER" && !session.twoFactorVerified)) {
-      router.replace("/login?redirect=/admin");
+    if (!session || (session.appRole === "ADMIN" && !session.twoFactorVerified)) {
+      router.replace("/login?next=/admin");
     }
   }, [ready, session, router]);
 
   useEffect(() => {
-    if (!ready || !session || session.role !== "ORGANIZER") return;
+    if (!ready || !session || session.appRole !== "ADMIN") return;
     let active = true;
 
     const loadAdminData = async () => {
@@ -108,6 +107,8 @@ export default function AdminDashboardPage() {
               email: string;
               role: string;
               twoFactorEnabled: boolean;
+              ownedTournamentsCount?: number;
+              staffAssignmentsCount?: number;
               createdAt: string;
             }>;
             auditLogs?: Array<{
@@ -121,15 +122,17 @@ export default function AdminDashboardPage() {
             }>;
           };
           if (active) {
-            setUsers(
+            setAdminUsers(
               (admData.users ?? []).map((u) => ({
                 id: u.id,
                 name: u.name,
                 email: u.email,
-                role: (u.role === "SCOREKEEPER" ? "REFEREE" : u.role) as UserRole,
+                role: u.role === "ADMIN" ? "ADMIN" : "USER",
                 twoFactorEnabled: u.twoFactorEnabled,
                 backupCodesCount: 0,
                 status: "ACTIVE",
+                ownedTournamentsCount: u.ownedTournamentsCount ?? 0,
+                staffAssignmentsCount: u.staffAssignmentsCount ?? 0,
                 createdAt: u.createdAt,
                 lastLoginAt: null,
               }))
@@ -142,7 +145,7 @@ export default function AdminDashboardPage() {
                 entityId: l.tournamentId,
                 action: l.action,
                 actor: l.actor,
-                role: (l.role === "SCOREKEEPER" ? "REFEREE" : l.role) as UserRole,
+                role: (l.role === "SCOREKEEPER" ? "REFEREE" : l.role === "ADMIN" || l.role === "OWNER" ? "ORGANIZER" : "SPECTATOR") as UserRole,
                 reason: l.reason,
                 timestamp: l.timestamp,
               }))
@@ -166,6 +169,22 @@ export default function AdminDashboardPage() {
         InMemoryTournamentRepository.deserialize(s)
       ),
     [serializedTournaments]
+  );
+
+  const overviewUsers: SafeUser[] = useMemo(
+    () =>
+      adminUsers.map((u) => ({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        role: u.role === "ADMIN" ? "ORGANIZER" : "SPECTATOR",
+        twoFactorEnabled: u.twoFactorEnabled,
+        backupCodesCount: 0,
+        status: u.status,
+        createdAt: u.createdAt,
+        lastLoginAt: u.lastLoginAt,
+      })),
+    [adminUsers]
   );
 
   const bumpRefresh = () => {
@@ -210,7 +229,7 @@ export default function AdminDashboardPage() {
       exportedAt: new Date().toISOString(),
       version: 1,
       tournaments: serializedTournaments,
-      users,
+      users: adminUsers,
       auditLog: auditLogs,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
@@ -234,25 +253,25 @@ export default function AdminDashboardPage() {
   };
 
   // Loading or redirecting to /login
-  if (!ready || !session || (session.role === "ORGANIZER" && !session.twoFactorVerified)) {
+  if (!ready || !session || (session.appRole === "ADMIN" && !session.twoFactorVerified)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--bg-app)] p-6 text-[var(--text-primary)]">
         <div className="w-full max-w-md space-y-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center shadow-[var(--shadow-card)]">
           <Lock className="mx-auto h-9 w-9 text-[#FF6B2C]" />
           <h1 className="font-display text-lg font-bold">
-            Verificando credencial y doble factor (2FA)...
+            Verificando credencial de Administrador global...
           </h1>
           <p className="text-xs text-[var(--text-secondary)]">
-            Si no tienes sesión activa de Organizador, serás redirigido a{" "}
-            <code>/login?redirect=/admin</code>.
+            Si no tienes sesión activa como Administrador global, serás redirigido a{" "}
+            <code>/login?next=/admin</code>.
           </p>
         </div>
       </div>
     );
   }
 
-  // Authenticated as REFEREE or SPECTATOR -> 403 Restricted Access Screen
-  if (session.role !== "ORGANIZER") {
+  // Authenticated as regular USER -> 403 Restricted Access Screen
+  if (session.appRole !== "ADMIN") {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--bg-app)] p-6 text-[var(--text-primary)]">
         <div className="w-full max-w-lg rounded-2xl border border-rose-500/45 bg-[var(--bg-surface)] p-8 text-center shadow-[var(--shadow-card)]">
@@ -263,16 +282,13 @@ export default function AdminDashboardPage() {
             ERROR 403 · ACCESO RESTRINGIDO
           </span>
           <h1 className="mt-3 font-display text-2xl font-bold text-[var(--text-primary)]">
-            Se requiere rol Organizador / Admin
+            Exclusivo para el Administrador Global
           </h1>
           <p className="mt-2 text-sm text-[var(--text-secondary)]">
-            Tu sesión actual corresponde a{" "}
-            <strong className="text-[var(--text-primary)]">{user?.name}</strong> con rol{" "}
-            <span className="font-mono font-bold text-[var(--accent-esports)]">
-              {ROLE_LABELS[session.role]}
-            </span>
-            . El Panel Administrativo (<code>/admin</code>) es exclusivo para cuentas{" "}
-            <code>ORGANIZER</code> con verificación 2FA activa.
+            Tu cuenta <strong className="text-[var(--text-primary)]">{user?.name}</strong> tiene
+            permisos de <span className="font-mono font-bold text-[var(--accent-esports)]">Organizador de Torneos (USER)</span>.
+            Puedes crear y administrar tus propios torneos libremente, pero la consola global{" "}
+            <code>/admin</code> está reservada para el rol <code>ADMIN</code>.
           </p>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
@@ -284,10 +300,11 @@ export default function AdminDashboardPage() {
               Volver al Hub Competitivo
             </Link>
             <Link
-              href="/login?redirect=/admin"
+              href="/torneos/crear"
               className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#FF6B2C] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[#EA580C]"
             >
-              Cambiar de Cuenta
+              <Plus className="h-4 w-4" />
+              Crear mi Torneo
             </Link>
           </div>
         </div>
@@ -377,7 +394,7 @@ export default function AdminDashboardPage() {
               </div>
               <div className="mt-2 flex items-center justify-between gap-2">
                 <span className="font-mono text-[10px] font-bold text-[#FF6B2C]">
-                  ORGANIZER
+                  ADMIN
                 </span>
                 <span className="badge-live inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold">
                   <ShieldCheck className="h-3 w-3" />
@@ -537,7 +554,7 @@ export default function AdminDashboardPage() {
           {activeModule === "overview" && (
             <AdminOverviewModule
               tournaments={tournaments}
-              users={users}
+              users={overviewUsers}
               auditLogs={auditLogs}
               onExportSnapshot={handleExportSnapshot}
               onSelectModule={(mod) => setActiveModule(mod)}
@@ -594,7 +611,7 @@ export default function AdminDashboardPage() {
 
           {activeModule === "users" && user && (
             <AdminUsersModule
-              users={users}
+              users={adminUsers}
               currentUserId={user.id}
               onCreateUser={async (input) => {
                 setErrorMessage("");
@@ -608,7 +625,7 @@ export default function AdminDashboardPage() {
                       name: input.name,
                       email: input.email,
                       password: input.password,
-                      role: input.role === "REFEREE" ? "SCOREKEEPER" : input.role,
+                      role: input.role,
                       twoFactorEnabled: input.twoFactorEnabled,
                     }),
                   });
@@ -631,7 +648,7 @@ export default function AdminDashboardPage() {
                   return null;
                 }
               }}
-              onChangeRole={(targetId: string, nextRole: UserRole) => {
+              onChangeRole={(targetId, nextRole) => {
                 void (async () => {
                   setErrorMessage("");
                   setStatusMessage("");
@@ -642,7 +659,7 @@ export default function AdminDashboardPage() {
                       credentials: "include",
                       body: JSON.stringify({
                         userId: targetId,
-                        role: nextRole === "REFEREE" ? "SCOREKEEPER" : nextRole,
+                        role: nextRole,
                       }),
                     });
                     const data = (await res.json()) as { error?: string };
@@ -681,6 +698,29 @@ export default function AdminDashboardPage() {
               onToggleStatus={() =>
                 setStatusMessage("Todas las cuentas SQLite activas verifican OTP al iniciar sesión.")
               }
+              onDeleteUser={(targetId, targetEmail) => {
+                void (async () => {
+                  setErrorMessage("");
+                  setStatusMessage("");
+                  try {
+                    const res = await fetch(
+                      `/api/admin/users?userId=${encodeURIComponent(targetId)}`,
+                      {
+                        method: "DELETE",
+                        credentials: "include",
+                      }
+                    );
+                    const data = (await res.json()) as { error?: string };
+                    if (!res.ok) throw new Error(data.error ?? "No se pudo eliminar la cuenta.");
+                    bumpRefresh();
+                    setStatusMessage(`Cuenta "${targetEmail}" eliminada correctamente.`);
+                  } catch (err) {
+                    setErrorMessage(
+                      err instanceof Error ? err.message : "No se pudo eliminar la cuenta."
+                    );
+                  }
+                })();
+              }}
               onGetBackupCodes={() => []}
               onRegenerateBackupCodes={() => []}
             />

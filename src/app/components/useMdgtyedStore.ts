@@ -2,18 +2,19 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { UserRole } from "@/domain/entities/types";
+import type { EffectiveTournamentRole } from "@/infrastructure/auth/permissions";
 import type { SerializedTournament } from "@/infrastructure/repositories/InMemoryTournamentRepository";
 import type { TournamentSummary } from "./types";
 
 export const AUTH_CHANGED_EVENT = "mdgtyed:auth-changed";
 
-export type AppSessionRole = "ORGANIZER" | "SCOREKEEPER" | "SPECTATOR";
+export type AppSessionRole = "ADMIN" | "USER" | "SPECTATOR";
 
 export interface AuthenticatedApiUser {
   id: string;
   name: string;
   email: string;
-  role: AppSessionRole;
+  role: "ADMIN" | "USER";
   twoFactorEnabled: boolean;
   createdAt?: string;
 }
@@ -24,7 +25,7 @@ export function notifyAuthChanged(): void {
 }
 
 function toUiRole(role?: string | null): UserRole {
-  if (role === "ORGANIZER") return "ORGANIZER";
+  if (role === "ADMIN" || role === "USER") return "ORGANIZER";
   if (role === "SCOREKEEPER" || role === "REFEREE") return "REFEREE";
   return "SPECTATOR";
 }
@@ -34,11 +35,13 @@ export function useAuthSession(): {
   session: {
     userId: string;
     role: UserRole;
-    appRole: AppSessionRole;
+    appRole: "ADMIN" | "USER";
     twoFactorVerified: boolean;
   } | null;
   role: UserRole;
   appRole: AppSessionRole;
+  isAuthenticated: boolean;
+  isAdmin: boolean;
   actorName: string;
   ready: boolean;
   refreshAuth: () => void;
@@ -123,12 +126,14 @@ export function useAuthSession(): {
 
   const appRole: AppSessionRole = user?.role ?? "SPECTATOR";
   const role: UserRole = toUiRole(appRole);
+  const isAuthenticated = Boolean(user);
+  const isAdmin = user?.role === "ADMIN";
   const actorName = user?.name ?? "Visitante";
   const session = user
     ? {
         userId: user.id,
         role,
-        appRole,
+        appRole: user.role,
         twoFactorVerified,
       }
     : null;
@@ -138,6 +143,8 @@ export function useAuthSession(): {
     session,
     role,
     appRole,
+    isAuthenticated,
+    isAdmin,
     actorName,
     ready,
     refreshAuth,
@@ -145,13 +152,19 @@ export function useAuthSession(): {
   };
 }
 
+type FeedTournamentRecord = SerializedTournament & {
+  ownerId?: string;
+  isOwner?: boolean;
+  effectiveRole?: EffectiveTournamentRole;
+};
+
 export function useTournamentsFeed(): {
   loading: boolean;
-  tournaments: SerializedTournament[];
+  tournaments: FeedTournamentRecord[];
   summaries: TournamentSummary[];
   refresh: () => void;
 } {
-  const [tournaments, setTournaments] = useState<SerializedTournament[]>([]);
+  const [tournaments, setTournaments] = useState<FeedTournamentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
 
@@ -167,7 +180,7 @@ export function useTournamentsFeed(): {
         });
         if (!res.ok) return;
         const data = (await res.json()) as {
-          tournaments?: SerializedTournament[];
+          tournaments?: FeedTournamentRecord[];
         };
         if (active && Array.isArray(data.tournaments)) {
           setTournaments(data.tournaments);
@@ -209,6 +222,9 @@ export function useTournamentsFeed(): {
     dateRange: t.disciplineConfig?.dateRange,
     location: t.disciplineConfig?.location,
     prizePool: t.disciplineConfig?.prizePool,
+    ownerId: t.ownerId,
+    isOwner: t.isOwner,
+    effectiveRole: t.effectiveRole,
   }));
 
   return { loading, tournaments, summaries, refresh };

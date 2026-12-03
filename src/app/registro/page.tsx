@@ -131,7 +131,7 @@ export default function RegisterPage() {
         window.sessionStorage.setItem(
           "mdgtyed_login_welcome",
           JSON.stringify({
-            role: data.user?.role ?? "SPECTATOR",
+            role: data.user?.role ?? "USER",
             userName: data.user?.name ?? pendingOtp.userName,
             at: Date.now(),
           })
@@ -257,11 +257,12 @@ export default function RegisterPage() {
                 VERIFICACIÓN REAL POR CORREO
               </div>
               <h1 className="font-display text-2xl font-bold uppercase leading-tight text-white sm:text-3xl">
-                CREA TU CUENTA EN MDGTYED
+                CREA TU CUENTA GRATIS EN MDGTYED
               </h1>
               <p className="text-xs leading-relaxed text-slate-200/90 sm:text-sm">
-                Al registrarte recibirás un código numérico OTP de 6 dígitos válido por{" "}
-                <strong>10 minutos</strong> en tu correo electrónico real para activar tu sesión segura.
+                Organiza tus propios torneos multideporte y Esports, invita planilleros de
+                confianza y activa tu cuenta en SQLite con verificación OTP por{" "}
+                <strong>10 minutos</strong> en tu correo electrónico real.
               </p>
             </div>
           </div>

@@ -19,7 +19,7 @@ const VALID_FORMATS: readonly TournamentFormat[] = [
 ];
 
 function CreateTournamentContent() {
-  const { role, ready } = useAuthSession();
+  const { role, isAuthenticated, actorName, ready } = useAuthSession();
   const searchParams = useSearchParams();
   const formatParam = searchParams.get("format") as TournamentFormat | null;
   const initialFormat =
@@ -51,7 +51,12 @@ function CreateTournamentContent() {
         {!ready ? (
           <div className="h-96 animate-pulse rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]" />
         ) : (
-          <TournamentWizard role={role} initialFormat={initialFormat} />
+          <TournamentWizard
+            role={role}
+            isAuthenticated={isAuthenticated}
+            defaultOrganizerName={actorName !== "Visitante" ? actorName : undefined}
+            initialFormat={initialFormat}
+          />
         )}
       </main>
     </div>

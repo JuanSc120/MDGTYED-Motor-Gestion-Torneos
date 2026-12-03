@@ -22,7 +22,6 @@ import {
 } from "lucide-react";
 import { UserRole } from "@/domain/entities/types";
 import { MdgtyedBrandLogo } from "@/components/BrandLogos";
-import { ROLE_LABELS } from "./types";
 import { useAuthSession } from "./useMdgtyedStore";
 import { useTheme } from "./useTheme";
 
@@ -50,7 +49,7 @@ export function Navbar({
   const router = useRouter();
   const pathname = usePathname();
   const { theme, toggleTheme } = useTheme();
-  const { session, user, role: sessionRole, ready, logout } = useAuthSession();
+  const { session, user, role: sessionRole, isAdmin, ready, logout } = useAuthSession();
 
   const role = ready ? sessionRole : (propRole ?? "SPECTATOR");
 
@@ -132,13 +131,13 @@ export function Navbar({
               >
                 Estadísticas
               </Link>
-              {session?.role === "ORGANIZER" && (
+              {isAdmin && (
                 <Link
                   href="/admin"
                   className="inline-flex items-center gap-1.5 rounded-md border border-[#FF6B2C]/35 bg-[#FF6B2C]/10 px-2.5 py-1 text-xs font-bold text-[#FF6B2C] transition hover:bg-[#FF6B2C]/20"
                 >
                   <LayoutDashboard className="h-3.5 w-3.5" />
-                  Panel Admin
+                  Admin
                 </Link>
               )}
             </nav>
@@ -186,9 +185,9 @@ export function Navbar({
               )}
             </button>
 
-            {showCreateButton && role === "ORGANIZER" && (
+            {showCreateButton && (
               <Link
-                href="/torneos/crear"
+                href={session ? "/torneos/crear" : "/login?next=/torneos/crear"}
                 className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#FF6B2C] px-3.5 py-2 text-xs font-extrabold text-white shadow-[0_2px_12px_-3px_rgba(255,107,44,0.45)] transition hover:bg-[#EA580C]"
               >
                 <Plus className="h-4 w-4 stroke-[2.5]" />
@@ -216,14 +215,12 @@ export function Navbar({
                     <span className="flex items-center gap-1.5 font-mono text-[10px]">
                       <span
                         className={
-                          role === "ORGANIZER"
+                          isAdmin
                             ? "text-[#FF6B2C]"
-                            : role === "REFEREE"
-                              ? "text-[var(--accent-esports)]"
-                              : "text-[var(--text-secondary)]"
+                            : "text-[var(--accent-esports)]"
                         }
                       >
-                        {ROLE_LABELS[role]}
+                        {isAdmin ? "Admin Global" : "Organizador"}
                       </span>
                       {session.twoFactorVerified ? (
                         <span className="inline-flex items-center gap-0.5 text-[var(--accent-live)]">
@@ -271,7 +268,7 @@ export function Navbar({
                       </div>
                     </div>
 
-                    {role === "ORGANIZER" && (
+                    {isAdmin && (
                       <Link
                         href="/admin"
                         role="menuitem"

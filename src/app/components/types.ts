@@ -33,6 +33,9 @@ export interface TournamentSummary {
   dateRange?: string;
   location?: string;
   prizePool?: string;
+  ownerId?: string;
+  isOwner?: boolean;
+  effectiveRole?: "ADMIN" | "OWNER" | "SCOREKEEPER" | "SPECTATOR";
 }
 
 export interface EngineViewPayload {

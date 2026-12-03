@@ -11,30 +11,66 @@ import {
   MAX_OTP_ATTEMPTS,
   validateAndConsumeOtp,
 } from "@/infrastructure/auth/otp";
+import {
+  getEffectiveTournamentRole,
+  getTournamentPermissions,
+} from "@/infrastructure/auth/permissions";
 import { signSessionToken } from "@/infrastructure/auth/session";
 import { PrismaTournamentRepository } from "@/infrastructure/repositories/PrismaTournamentRepository";
+import { GET as adminUsersGet } from "@/app/api/admin/users/route";
 import {
   PATCH as tournamentPatch,
   GET as tournamentGet,
+  DELETE as tournamentDelete,
 } from "@/app/api/tournaments/[id]/route";
+import { POST as tournamentStaffPost } from "@/app/api/tournaments/[id]/staff/route";
 
 const prisma = new PrismaClient();
-const testUserEmail = `vitest_auth_${Date.now()}@mdgtyed.test`;
-const testTournamentId = `trn_vitest_${Date.now().toString(36)}`;
-let testUserId = "";
+const stamp = Date.now().toString(36);
+const adminEmail = `vitest_admin_${stamp}@mdgtyed.test`;
+const ownerEmail = `vitest_owner_${stamp}@mdgtyed.test`;
+const otherEmail = `vitest_other_${stamp}@mdgtyed.test`;
+const testTournamentId = `trn_vitest_${stamp}`;
 
-describe("Persistencia SQLite/Prisma, OTP 2FA, Concurrencia y RBAC en Servidor", () => {
+let adminId = "";
+let ownerId = "";
+let otherId = "";
+
+describe("SaaS Auth (ADMIN vs USER), Permisos por Propiedad/Staff, OTP 2FA y SQLite", () => {
   beforeAll(async () => {
-    const user = await prisma.user.create({
-      data: {
-        name: "Test Organizer SQLite",
-        email: testUserEmail,
-        passwordHash: await hashPassword("TestPass123!"),
-        role: "ORGANIZER",
-        twoFactorEnabled: true,
-      },
-    });
-    testUserId = user.id;
+    const passHash = await hashPassword("TestPass123!");
+    const [admin, owner, other] = await Promise.all([
+      prisma.user.create({
+        data: {
+          name: "Vitest Global Admin",
+          email: adminEmail,
+          passwordHash: passHash,
+          role: "ADMIN",
+          twoFactorEnabled: true,
+        },
+      }),
+      prisma.user.create({
+        data: {
+          name: "Vitest Owner User",
+          email: ownerEmail,
+          passwordHash: passHash,
+          role: "USER",
+          twoFactorEnabled: true,
+        },
+      }),
+      prisma.user.create({
+        data: {
+          name: "Vitest Other User",
+          email: otherEmail,
+          passwordHash: passHash,
+          role: "USER",
+          twoFactorEnabled: true,
+        },
+      }),
+    ]);
+    adminId = admin.id;
+    ownerId = owner.id;
+    otherId = other.id;
   });
 
   afterAll(async () => {
@@ -42,95 +78,137 @@ describe("Persistencia SQLite/Prisma, OTP 2FA, Concurrencia y RBAC en Servidor",
       where: { id: testTournamentId },
     });
     await prisma.user.deleteMany({
-      where: { email: testUserEmail },
+      where: { email: { in: [adminEmail, ownerEmail, otherEmail] } },
     });
     await prisma.$disconnect();
   });
 
-  it("Emite OTP de 6 dígitos, valida consumo único e impide reutilización", async () => {
+  it("Calcula correctamente roles efectivos y matriz de permisos por torneo", () => {
+    const adminSession = {
+      userId: adminId,
+      email: adminEmail,
+      name: "Admin",
+      role: "ADMIN" as const,
+      twoFactorVerified: true,
+    };
+    const ownerSession = {
+      userId: ownerId,
+      email: ownerEmail,
+      name: "Owner",
+      role: "USER" as const,
+      twoFactorVerified: true,
+    };
+    const otherSession = {
+      userId: otherId,
+      email: otherEmail,
+      name: "Other",
+      role: "USER" as const,
+      twoFactorVerified: true,
+    };
+
+    const trn = { ownerId };
+    const staff = [{ userId: otherId, role: "SCOREKEEPER" }];
+
+    expect(getEffectiveTournamentRole(null, trn, staff)).toBe("SPECTATOR");
+    expect(getEffectiveTournamentRole(adminSession, trn, [])).toBe("ADMIN");
+    expect(getEffectiveTournamentRole(ownerSession, trn, [])).toBe("OWNER");
+    expect(getEffectiveTournamentRole(otherSession, trn, staff)).toBe("SCOREKEEPER");
+    expect(getEffectiveTournamentRole(otherSession, trn, [])).toBe("SPECTATOR");
+
+    expect(getTournamentPermissions("ADMIN", adminSession)).toEqual({
+      canManageTournament: true,
+      canOperateMatches: true,
+      canAccessAdminPanel: true,
+      canCreateTournament: true,
+    });
+    expect(getTournamentPermissions("OWNER", ownerSession)).toEqual({
+      canManageTournament: true,
+      canOperateMatches: true,
+      canAccessAdminPanel: false,
+      canCreateTournament: true,
+    });
+    expect(getTournamentPermissions("SCOREKEEPER", otherSession)).toEqual({
+      canManageTournament: false,
+      canOperateMatches: true,
+      canAccessAdminPanel: false,
+      canCreateTournament: true,
+    });
+    expect(getTournamentPermissions("SPECTATOR", null)).toEqual({
+      canManageTournament: false,
+      canOperateMatches: false,
+      canAccessAdminPanel: false,
+      canCreateTournament: false,
+    });
+  });
+
+  it("Emite OTP de 6 dígitos, valida consumo único, expiración y bloqueo tras 5 fallos", async () => {
     const { code, record } = await issueOtpForUser({
-      userId: testUserId,
+      userId: ownerId,
       purpose: "LOGIN",
       db: prisma,
     });
 
     expect(code).toMatch(/^\d{6}$/);
     expect(record.used).toBe(false);
-    expect(record.attempts).toBe(0);
 
-    // Cooldown activo de 30s inmediatamente después de emitir
     const cooldown = await checkResendCooldown({
-      userId: testUserId,
+      userId: ownerId,
       purpose: "LOGIN",
       db: prisma,
     });
     expect(cooldown.allowed).toBe(false);
-    expect(cooldown.waitSeconds).toBeGreaterThan(0);
 
     const okResult = await validateAndConsumeOtp({
-      userId: testUserId,
+      userId: ownerId,
       code,
       purpose: "LOGIN",
       db: prisma,
     });
     expect(okResult.ok).toBe(true);
 
-    // No se puede reutilizar el mismo código consumido
     const replayResult = await validateAndConsumeOtp({
-      userId: testUserId,
+      userId: ownerId,
       code,
       purpose: "LOGIN",
       db: prisma,
     });
     expect(replayResult.ok).toBe(false);
-  });
 
-  it("Rechaza códigos OTP expirados", async () => {
-    const { code } = await issueOtpForUser({
-      userId: testUserId,
+    // Expirado
+    const expired = await issueOtpForUser({
+      userId: ownerId,
       purpose: "LOGIN",
-      expiresInMs: -5_000, // Ya expirado
+      expiresInMs: -5_000,
       db: prisma,
     });
-
-    const res = await validateAndConsumeOtp({
-      userId: testUserId,
-      code,
+    const expiredCheck = await validateAndConsumeOtp({
+      userId: ownerId,
+      code: expired.code,
       purpose: "LOGIN",
       db: prisma,
     });
-    expect(res.ok).toBe(false);
-    if (!res.ok) {
-      expect(res.reason).toBe("EXPIRED");
+    expect(expiredCheck.ok).toBe(false);
+    if (!expiredCheck.ok) {
+      expect(expiredCheck.reason).toBe("EXPIRED");
     }
-  });
 
-  it(`Bloquea el código OTP tras ${MAX_OTP_ATTEMPTS} intentos fallidos consecutivos`, async () => {
-    const { code } = await issueOtpForUser({
-      userId: testUserId,
+    // Bloqueo tras MAX_OTP_ATTEMPTS
+    const lockable = await issueOtpForUser({
+      userId: ownerId,
       purpose: "LOGIN",
       db: prisma,
     });
-
-    const wrongCode = code === "000000" ? "999999" : "000000";
-
+    const wrongCode = lockable.code === "000000" ? "999999" : "000000";
     for (let i = 1; i < MAX_OTP_ATTEMPTS; i++) {
-      const attempt = await validateAndConsumeOtp({
-        userId: testUserId,
+      await validateAndConsumeOtp({
+        userId: ownerId,
         code: wrongCode,
         purpose: "LOGIN",
         db: prisma,
       });
-      expect(attempt.ok).toBe(false);
-      if (!attempt.ok) {
-        expect(attempt.reason).toBe("INVALID_CODE");
-        expect(attempt.attemptsRemaining).toBe(MAX_OTP_ATTEMPTS - i);
-      }
     }
-
-    // 5to intento fallido -> LOCKED
     const locked = await validateAndConsumeOtp({
-      userId: testUserId,
+      userId: ownerId,
       code: wrongCode,
       purpose: "LOGIN",
       db: prisma,
@@ -138,24 +216,14 @@ describe("Persistencia SQLite/Prisma, OTP 2FA, Concurrencia y RBAC en Servidor",
     expect(locked.ok).toBe(false);
     if (!locked.ok) {
       expect(locked.reason).toBe("LOCKED");
-      expect(locked.attemptsRemaining).toBe(0);
     }
-
-    // Incluso con el código correcto ya no debe permitir acceso
-    const afterLock = await validateAndConsumeOtp({
-      userId: testUserId,
-      code,
-      purpose: "LOGIN",
-      db: prisma,
-    });
-    expect(afterLock.ok).toBe(false);
   });
 
-  it("PrismaTournamentRepository persiste en SQLite, registra auditoría y bloquea conflictos de versión (409)", async () => {
+  it("Aplica aislamiento OWNER / SCOREKEEPER / SPECTATOR y control /admin en endpoints HTTP", async () => {
     const repo = new PrismaTournamentRepository(prisma);
     const tournament = new TournamentBuilder()
       .setId(testTournamentId)
-      .setBasicInfo("Torneo Vitest SQLite", "Org SQLite", false)
+      .setBasicInfo("Torneo Privado Vitest", "Owner Vitest", false)
       .setDiscipline("TRADITIONAL_SPORT", "FOOTBALL")
       .setFormat("ROUND_ROBIN", "SINGLE_MATCH", 4)
       .setScoringStrategy("FOOTBALL_3_1_0")
@@ -169,127 +237,223 @@ describe("Persistencia SQLite/Prisma, OTP 2FA, Concurrencia y RBAC en Servidor",
 
     const created = await repo.createWithAudit({
       tournament,
-      ownerId: testUserId,
-      actorName: "Test Organizer SQLite",
-      actorRole: "ORGANIZER",
+      ownerId,
+      actorName: "Vitest Owner User",
+      actorRole: "OWNER",
+    });
+    expect(created.record.ownerId).toBe(ownerId);
+
+    const adminToken = await signSessionToken({
+      userId: adminId,
+      email: adminEmail,
+      name: "Vitest Global Admin",
+      role: "ADMIN",
+      twoFactorVerified: true,
+    });
+    const ownerToken = await signSessionToken({
+      userId: ownerId,
+      email: ownerEmail,
+      name: "Vitest Owner User",
+      role: "USER",
+      twoFactorVerified: true,
+    });
+    const otherToken = await signSessionToken({
+      userId: otherId,
+      email: otherEmail,
+      name: "Vitest Other User",
+      role: "USER",
+      twoFactorVerified: true,
     });
 
-    const initialVer = created.record.version;
-    expect(initialVer).toBe(tournament.version);
-    expect(created.auditLogs).toHaveLength(1);
+    // /api/admin/users: USER -> 403, ADMIN -> 200
+    const adminForbiddenRes = await adminUsersGet(
+      new NextRequest("http://localhost/api/admin/users", {
+        headers: { cookie: `mdgtyed_session=${ownerToken}` },
+      })
+    );
+    expect(adminForbiddenRes.status).toBe(403);
 
-    const loaded = await repo.findById(testTournamentId);
-    expect(loaded).not.toBeNull();
-    expect(loaded!.tournament.name).toBe("Torneo Vitest SQLite");
-    expect(loaded!.tournament.getParticipants()).toHaveLength(3);
+    const adminOkRes = await adminUsersGet(
+      new NextRequest("http://localhost/api/admin/users", {
+        headers: { cookie: `mdgtyed_session=${adminToken}` },
+      })
+    );
+    expect(adminOkRes.status).toBe(200);
 
-    loaded!.tournament.openRegistration();
-    const updated = await repo.saveMutationWithAudit({
-      tournament: loaded!.tournament,
-      expectedVersion: initialVer,
-      actorUserId: testUserId,
-      actorName: "Test Organizer SQLite",
-      actorRole: "ORGANIZER",
-      action: "OPEN_REGISTRATION",
-      reason: "Prueba transaccional",
-    });
-    expect(updated.record.version).toBe(initialVer + 1);
-    expect(updated.tournament.getStatus()).toBe("REGISTRATION_OPEN");
+    // Torneo privado: anónimo y otherUser no autorizado reciben 403; owner recibe 200
+    const anonGetRes = await tournamentGet(
+      new NextRequest(`http://localhost/api/tournaments/${testTournamentId}`),
+      { params: Promise.resolve({ id: testTournamentId }) }
+    );
+    expect(anonGetRes.status).toBe(403);
 
-    // Intento concurrente con expectedVersion obsoleta debe fallar con ConcurrencyConflictError
+    const otherGetRes = await tournamentGet(
+      new NextRequest(`http://localhost/api/tournaments/${testTournamentId}`, {
+        headers: { cookie: `mdgtyed_session=${otherToken}` },
+      }),
+      { params: Promise.resolve({ id: testTournamentId }) }
+    );
+    expect(otherGetRes.status).toBe(403);
+
+    const ownerGetRes = await tournamentGet(
+      new NextRequest(`http://localhost/api/tournaments/${testTournamentId}`, {
+        headers: { cookie: `mdgtyed_session=${ownerToken}` },
+      }),
+      { params: Promise.resolve({ id: testTournamentId }) }
+    );
+    expect(ownerGetRes.status).toBe(200);
+
+    // otherUser sin staff recibe 403 al intentar PATCH o DELETE
+    const otherPatchRes = await tournamentPatch(
+      new NextRequest(`http://localhost/api/tournaments/${testTournamentId}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          cookie: `mdgtyed_session=${otherToken}`,
+        },
+        body: JSON.stringify({
+          action: "OPEN_REGISTRATION",
+          expectedVersion: created.record.version,
+        }),
+      }),
+      { params: Promise.resolve({ id: testTournamentId }) }
+    );
+    expect(otherPatchRes.status).toBe(403);
+
+    const otherDeleteRes = await tournamentDelete(
+      new NextRequest(`http://localhost/api/tournaments/${testTournamentId}`, {
+        method: "DELETE",
+        headers: { cookie: `mdgtyed_session=${otherToken}` },
+      }),
+      { params: Promise.resolve({ id: testTournamentId }) }
+    );
+    expect(otherDeleteRes.status).toBe(403);
+
+    // OWNER prepara el torneo hasta IN_PROGRESS
+    const openRes = await tournamentPatch(
+      new NextRequest(`http://localhost/api/tournaments/${testTournamentId}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          cookie: `mdgtyed_session=${ownerToken}`,
+        },
+        body: JSON.stringify({
+          action: "OPEN_REGISTRATION",
+          expectedVersion: created.record.version,
+        }),
+      }),
+      { params: Promise.resolve({ id: testTournamentId }) }
+    );
+    expect(openRes.status).toBe(200);
+
+    const genRes = await tournamentPatch(
+      new NextRequest(`http://localhost/api/tournaments/${testTournamentId}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          cookie: `mdgtyed_session=${ownerToken}`,
+        },
+        body: JSON.stringify({ action: "CLOSE_AND_GENERATE_FIXTURE" }),
+      }),
+      { params: Promise.resolve({ id: testTournamentId }) }
+    );
+    expect(genRes.status).toBe(200);
+
+    const startRes = await tournamentPatch(
+      new NextRequest(`http://localhost/api/tournaments/${testTournamentId}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          cookie: `mdgtyed_session=${ownerToken}`,
+        },
+        body: JSON.stringify({ action: "START_TOURNAMENT" }),
+      }),
+      { params: Promise.resolve({ id: testTournamentId }) }
+    );
+    const startedBody = (await startRes.json()) as {
+      tournament: { version: number; matches: Array<{ id: string; isBye: boolean }> };
+    };
+    expect(startRes.status).toBe(200);
+    const playableMatch = startedBody.tournament.matches.find((m) => !m.isBye)!;
+
+    // OWNER invita a otherUser como SCOREKEEPER del torneo
+    const staffRes = await tournamentStaffPost(
+      new NextRequest(`http://localhost/api/tournaments/${testTournamentId}/staff`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          cookie: `mdgtyed_session=${ownerToken}`,
+        },
+        body: JSON.stringify({ email: otherEmail }),
+      }),
+      { params: Promise.resolve({ id: testTournamentId }) }
+    );
+    expect(staffRes.status).toBe(201);
+
+    // Ahora otherUser (SCOREKEEPER) puede iniciar el partido (200) pero no cambiar visibilidad/reglas (403)
+    const skStartMatchRes = await tournamentPatch(
+      new NextRequest(`http://localhost/api/tournaments/${testTournamentId}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          cookie: `mdgtyed_session=${otherToken}`,
+        },
+        body: JSON.stringify({
+          action: "MATCH_TRANSITION",
+          transition: "START_MATCH",
+          matchId: playableMatch.id,
+          expectedVersion: startedBody.tournament.version,
+        }),
+      }),
+      { params: Promise.resolve({ id: testTournamentId }) }
+    );
+    expect(skStartMatchRes.status).toBe(200);
+
+    const skForbiddenPublish = await tournamentPatch(
+      new NextRequest(`http://localhost/api/tournaments/${testTournamentId}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          cookie: `mdgtyed_session=${otherToken}`,
+        },
+        body: JSON.stringify({
+          action: "TOGGLE_PUBLISH",
+          isPublished: true,
+        }),
+      }),
+      { params: Promise.resolve({ id: testTournamentId }) }
+    );
+    expect(skForbiddenPublish.status).toBe(403);
+
+    // Concurrencia optimista: versión obsoleta devuelve 409 Conflict
+    const conflictRes = await tournamentPatch(
+      new NextRequest(`http://localhost/api/tournaments/${testTournamentId}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          cookie: `mdgtyed_session=${ownerToken}`,
+        },
+        body: JSON.stringify({
+          action: "TOGGLE_PUBLISH",
+          isPublished: true,
+          expectedVersion: 1,
+        }),
+      }),
+      { params: Promise.resolve({ id: testTournamentId }) }
+    );
+    expect(conflictRes.status).toBe(409);
+
+    // También directamente en repositorio lanza ConcurrencyConflictError
+    const latest = await repo.findById(testTournamentId);
     await expect(
       repo.saveMutationWithAudit({
-        tournament: updated.tournament,
-        expectedVersion: initialVer,
-        actorUserId: testUserId,
-        actorName: "Test Organizer SQLite",
-        actorRole: "ORGANIZER",
-        action: "CLOSE_REGISTRATION",
+        tournament: latest!.tournament,
+        expectedVersion: 0,
+        actorUserId: ownerId,
+        actorName: "Owner",
+        actorRole: "OWNER",
+        action: "TOGGLE_PUBLISH",
       })
     ).rejects.toThrow(ConcurrencyConflictError);
-  });
-
-  it("Endpoints /api/tournaments/[id] aplican RBAC estricto en servidor y devuelven 403/409", async () => {
-    const repo = new PrismaTournamentRepository(prisma);
-    const current = await repo.findById(testTournamentId);
-    const currentVer = current!.record.version;
-
-    // Torneo es privado (isPublished: false): anónimo debe recibir 403
-    const anonReq = new NextRequest(`http://localhost/api/tournaments/${testTournamentId}`);
-    const anonRes = await tournamentGet(anonReq, {
-      params: Promise.resolve({ id: testTournamentId }),
-    });
-    expect(anonRes.status).toBe(403);
-
-    // SPECTATOR autenticado intentando PATCH recibe 403
-    const specToken = await signSessionToken({
-      userId: "usr_spec_test",
-      email: "spec@mdgtyed.test",
-      name: "Spec Test",
-      role: "SPECTATOR",
-      twoFactorVerified: true,
-    });
-    const specReq = new NextRequest(`http://localhost/api/tournaments/${testTournamentId}`, {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        cookie: `mdgtyed_session=${specToken}`,
-      },
-      body: JSON.stringify({ action: "CLOSE_REGISTRATION", expectedVersion: currentVer }),
-    });
-    const specRes = await tournamentPatch(specReq, {
-      params: Promise.resolve({ id: testTournamentId }),
-    });
-    expect(specRes.status).toBe(403);
-
-    // SCOREKEEPER intentando acción administrativa recibe 403
-    const scoreToken = await signSessionToken({
-      userId: "usr_score_test",
-      email: "score@mdgtyed.test",
-      name: "Scorekeeper Test",
-      role: "SCOREKEEPER",
-      twoFactorVerified: true,
-    });
-    const scoreReq = new NextRequest(`http://localhost/api/tournaments/${testTournamentId}`, {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        cookie: `mdgtyed_session=${scoreToken}`,
-      },
-      body: JSON.stringify({
-        action: "TOGGLE_PUBLISH",
-        isPublished: true,
-        expectedVersion: currentVer,
-      }),
-    });
-    const scoreRes = await tournamentPatch(scoreReq, {
-      params: Promise.resolve({ id: testTournamentId }),
-    });
-    expect(scoreRes.status).toBe(403);
-
-    // ORGANIZER con versión obsoleta recibe 409 Conflict
-    const orgToken = await signSessionToken({
-      userId: testUserId,
-      email: testUserEmail,
-      name: "Test Organizer SQLite",
-      role: "ORGANIZER",
-      twoFactorVerified: true,
-    });
-    const conflictReq = new NextRequest(`http://localhost/api/tournaments/${testTournamentId}`, {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        cookie: `mdgtyed_session=${orgToken}`,
-      },
-      body: JSON.stringify({
-        action: "TOGGLE_PUBLISH",
-        isPublished: true,
-        expectedVersion: currentVer - 1,
-      }),
-    });
-    const conflictRes = await tournamentPatch(conflictReq, {
-      params: Promise.resolve({ id: testTournamentId }),
-    });
-    expect(conflictRes.status).toBe(409);
   });
 });

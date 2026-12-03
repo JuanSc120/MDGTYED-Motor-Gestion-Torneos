@@ -7,28 +7,48 @@ import {
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
+  Trash2,
   UserCheck,
   UserPlus,
   UserX,
   X,
 } from "lucide-react";
-import type { SafeUser } from "@/domain/auth";
-import type { UserRole } from "@/domain/entities/types";
-import { ROLE_LABELS } from "@/app/components/types";
+
+export type AdminGlobalRole = "ADMIN" | "USER";
+
+export interface AdminUserItem {
+  id: string;
+  name: string;
+  email: string;
+  role: AdminGlobalRole;
+  twoFactorEnabled: boolean;
+  backupCodesCount: number;
+  status: "ACTIVE" | "SUSPENDED";
+  ownedTournamentsCount?: number;
+  staffAssignmentsCount?: number;
+  createdAt: string;
+  lastLoginAt: string | null;
+}
+
+const ADMIN_ROLE_LABELS: Record<AdminGlobalRole, string> = {
+  ADMIN: "Administrador Global",
+  USER: "Usuario / Organizador",
+};
 
 interface AdminUsersModuleProps {
-  users: SafeUser[];
+  users: AdminUserItem[];
   currentUserId: string;
   onCreateUser: (input: {
     name: string;
     email: string;
     password: string;
-    role: UserRole;
+    role: AdminGlobalRole;
     twoFactorEnabled: boolean;
   }) => Promise<string[] | null>;
-  onChangeRole: (userId: string, role: UserRole) => void;
+  onChangeRole: (userId: string, role: AdminGlobalRole) => void;
   onToggle2FA: (userId: string, enabled: boolean) => void;
   onToggleStatus: (userId: string) => void;
+  onDeleteUser: (userId: string, email: string) => void;
   onGetBackupCodes: (userId: string) => string[];
   onRegenerateBackupCodes: (userId: string) => string[];
 }
@@ -47,6 +67,7 @@ export function AdminUsersModule({
   onChangeRole,
   onToggle2FA,
   onToggleStatus,
+  onDeleteUser,
   onGetBackupCodes,
   onRegenerateBackupCodes,
 }: AdminUsersModuleProps) {
@@ -54,7 +75,7 @@ export function AdminUsersModule({
   const [newName, setNewName] = useState("");
   const [newEmail, setNewEmail] = useState("");
   const [newPassword, setNewPassword] = useState("");
-  const [newRole, setNewRole] = useState<UserRole>("REFEREE");
+  const [newRole, setNewRole] = useState<AdminGlobalRole>("USER");
   const [new2FA, setNew2FA] = useState(true);
   const [creating, setCreating] = useState(false);
 
@@ -87,7 +108,7 @@ export function AdminUsersModule({
         setNewName("");
         setNewEmail("");
         setNewPassword("");
-        setNewRole("REFEREE");
+        setNewRole("USER");
         setNew2FA(true);
       }
     } finally {
@@ -95,7 +116,7 @@ export function AdminUsersModule({
     }
   };
 
-  const openCodesModal = (u: SafeUser) => {
+  const openCodesModal = (u: AdminUserItem) => {
     const codes = onGetBackupCodes(u.id);
     setCodesModalUser({
       id: u.id,
@@ -147,11 +168,9 @@ export function AdminUsersModule({
                     <div className="flex items-center gap-3">
                       <span
                         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-mono text-xs font-bold ${
-                          u.role === "ORGANIZER"
+                          u.role === "ADMIN"
                             ? "bg-[#FF6B2C] text-white"
-                            : u.role === "REFEREE"
-                              ? "bg-[var(--accent-esports)] text-[#0B0E14]"
-                              : "bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-subtle)]"
+                            : "bg-[var(--accent-esports)] text-[#0B0E14]"
                         }`}
                       >
                         {getInitials(u.name)}
@@ -179,12 +198,12 @@ export function AdminUsersModule({
                       aria-label={`Rol de ${u.name}`}
                       disabled={isSelf}
                       value={u.role}
-                      onChange={(e) => onChangeRole(u.id, e.target.value as UserRole)}
+                      onChange={(e) => onChangeRole(u.id, e.target.value as AdminGlobalRole)}
                       className="min-h-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 font-mono text-xs font-bold text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      {(Object.keys(ROLE_LABELS) as UserRole[]).map((r) => (
+                      {(Object.keys(ADMIN_ROLE_LABELS) as AdminGlobalRole[]).map((r) => (
                         <option key={r} value={r}>
-                          {r} — {ROLE_LABELS[r]}
+                          {r} — {ADMIN_ROLE_LABELS[r]}
                         </option>
                       ))}
                     </select>
@@ -288,6 +307,20 @@ export function AdminUsersModule({
                           </>
                         )}
                       </button>
+                      <button
+                        type="button"
+                        disabled={isSelf}
+                        onClick={() => onDeleteUser(u.id, u.email)}
+                        title={
+                          isSelf
+                            ? "No puedes eliminar tu propia cuenta de Administrador global"
+                            : "Eliminar usuario y sus torneos asociados"
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1.5 font-mono text-[11px] font-bold text-rose-400 transition hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Eliminar
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -355,7 +388,7 @@ export function AdminUsersModule({
                   required
                   value={newEmail}
                   onChange={(e) => setNewEmail(e.target.value)}
-                  placeholder="usuario@mdgtyed.com"
+                  placeholder="usuario@correo.com"
                   className="min-h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 font-mono text-sm text-[var(--text-primary)]"
                 />
               </div>
@@ -390,15 +423,14 @@ export function AdminUsersModule({
                   id="admin-new-role"
                   value={newRole}
                   onChange={(e) => {
-                    const nextRole = e.target.value as UserRole;
+                    const nextRole = e.target.value as AdminGlobalRole;
                     setNewRole(nextRole);
-                    if (nextRole !== "SPECTATOR") setNew2FA(true);
+                    setNew2FA(true);
                   }}
                   className="min-h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-sm font-semibold text-[var(--text-primary)]"
                 >
-                  <option value="ORGANIZER">ORGANIZER — Organizador / Admin</option>
-                  <option value="REFEREE">REFEREE — Árbitro / Planillero</option>
-                  <option value="SPECTATOR">SPECTATOR — Espectador</option>
+                  <option value="USER">USER — Usuario / Organizador de Torneos</option>
+                  <option value="ADMIN">ADMIN — Administrador Global</option>
                 </select>
               </div>
 

@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
         name,
         email,
         passwordHash,
-        role: "SPECTATOR",
+        role: "USER",
         twoFactorEnabled: true,
       },
     });

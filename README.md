@@ -67,21 +67,23 @@ src/
 
 ---
 
-## Persistencia SQLite (Prisma) y Datos Iniciales
+## Persistencia SQLite (Prisma), Modelo SaaS Abierto y Datos Iniciales
 
-El proyecto persiste usuarios, códigos OTP 2FA, torneos y auditoría en **SQLite** mediante **Prisma ORM** (`prisma/schema.prisma`, modelos `User`, `VerificationCode`, `TournamentRecord`, `AuditLogRecord`), manteniendo `src/domain/` completamente puro sin dependencias externas.
+El proyecto persiste usuarios, códigos OTP 2FA, torneos, staff delegado por torneo y auditoría en **SQLite** mediante **Prisma ORM** (`prisma/schema.prisma`: modelos `User`, `VerificationCode`, `TournamentRecord`, `TournamentStaff`, `AuditLogRecord`), manteniendo `src/domain/` completamente puro sin dependencias externas.
 
-Si la tabla `TournamentRecord` está vacía, `prisma/seed.ts` (`npx prisma db seed`) precarga:
-1. **Copa Universitaria de Fútbol 2026** (Fútbol · Liga · En Curso · partidos jugados y tabla activa).
-2. **VCT Masters Kickoff — Valorant** (Esports · Doble Eliminación Bo3 · En Curso · Upper Bracket, Lower Bracket, Grand Final y estadísticas KDA).
+### Modelo de Seguridad y Roles (RBAC + Propiedad por Torneo)
 
-### Cuentas de Prueba Precargadas (Contraseña común: `Mdgt2026*`)
+| Nivel / Rol | Alcance y Permisos |
+| :--- | :--- |
+| **`ADMIN` (Administrador Único)** | Configurado exclusivamente en `.env` (`ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_INITIAL_PASSWORD`). Único con acceso al panel global `/admin` y gestión completa de usuarios y auditoría. |
+| **`USER` (Registro Público Libre)** | Cualquier persona registrada (con 2FA OTP real) recibe rol global `USER` y puede crear sus propios torneos libremente sin permisos globales sobre `/admin`. |
+| **`OWNER` (Propietario del Torneo)** | Creador de un torneo (`ownerId`). Tiene control total sobre ese torneo (llaves, reglas Strategy, participantes, publicación, eliminación e invitación de planilleros). |
+| **`SCOREKEEPER` (Staff por Torneo)** | Delegado en `TournamentStaff` mediante correo por el propietario de un torneo. Solo puede operar partidos (`START_MATCH`, marcadores, eventos en vivo) dentro de ese torneo; recibe `403 Forbidden` en reglas o estructura. |
+| **`SPECTATOR` (Visitante / Tercero)** | Consulta pública de solo lectura sobre torneos publicados, brackets, tablas y estadísticas. |
 
-| Correo | Rol RBAC | Permisos |
-| :--- | :--- | :--- |
-| `admin@mdgtyed.edu.co` | `ORGANIZER` | Acceso total (`/admin`, creación/edición/cierre de torneos, reglas y planillero) |
-| `arbitro@mdgtyed.edu.co` | `SCOREKEEPER` | Operación de planillero en vivo (marcadores y eventos; sin creación ni administración) |
-| `espectador@mdgtyed.edu.co` | `SPECTATOR` | Solo lectura de torneos publicados (el servidor bloquea mutaciones con HTTP `403`) |
+Si la tabla `TournamentRecord` está vacía, `prisma/seed.ts` (`npx prisma db seed`) siembra al único administrador configurado en `.env` y precarga 2 torneos abiertos de ejemplo:
+1. **Liga Abierta de Fútbol 2026** (Fútbol · Liga · En Curso · partidos jugados y tabla activa).
+2. **VCT Community Kickoff — Valorant** (Esports · Doble Eliminación Bo3 · En Curso · Upper Bracket, Lower Bracket, Grand Final y estadísticas KDA).
 
 ---
 
@@ -108,6 +110,9 @@ Copia `.env.example` a `.env` (nunca subas `.env` ni credenciales reales al repo
 ```env
 DATABASE_URL="file:./dev.db"
 JWT_SECRET="genera-un-secreto-aleatorio-seguro"
+ADMIN_NAME="Administrador MDGTYED"
+ADMIN_EMAIL=""
+ADMIN_INITIAL_PASSWORD=""
 SMTP_HOST="smtp.gmail.com"
 SMTP_PORT="465"
 SMTP_SECURE="true"

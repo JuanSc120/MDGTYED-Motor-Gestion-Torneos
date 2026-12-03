@@ -72,6 +72,8 @@ interface DraftParticipantItem {
 
 interface TournamentWizardProps {
   role: UserRole;
+  isAuthenticated?: boolean;
+  defaultOrganizerName?: string;
   initialFormat?: TournamentFormat;
 }
 
@@ -155,6 +157,8 @@ const DEMO_SPORT_PRESETS: Array<{
 
 export function TournamentWizard({
   role,
+  isAuthenticated,
+  defaultOrganizerName,
   initialFormat,
 }: TournamentWizardProps) {
   const router = useRouter();
@@ -163,7 +167,9 @@ export function TournamentWizard({
 
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
-  const [organizer, setOrganizer] = useState("Comité Deportivo MDGTYED");
+  const [organizer, setOrganizer] = useState(
+    defaultOrganizerName?.trim() || "Comunidad MDGTYED"
+  );
   const [isPublished, setIsPublished] = useState(true);
   const [disciplineId, setDisciplineId] = useState<DisciplineId>("VALORANT");
   const [category, setCategory] = useState<DisciplineCategory>("ESPORTS");
@@ -600,20 +606,29 @@ export function TournamentWizard({
     }
   };
 
-  if (role !== "ORGANIZER") {
+  const canCreate = isAuthenticated ?? role !== "SPECTATOR";
+  if (!canCreate) {
     return (
       <div className="badge-paused space-y-3 rounded-2xl border p-6">
-        <h2 className="text-lg font-bold">Acceso restringido a Organizador</h2>
+        <h2 className="text-lg font-bold">Inicia sesión para crear tu torneo</h2>
         <p className="text-sm opacity-90">
-          Inicia sesión con una cuenta de <strong>Organizador / Admin</strong> (con
-          verificación 2FA) para diseñar y construir nuevos torneos con el patrón Builder.
+          Cualquier usuario registrado en MDGTYED puede diseñar y administrar sus propios
+          torneos deportivos o de Esports gratis. Inicia sesión o crea una cuenta para continuar.
         </p>
-        <Link
-          href="/login?redirect=/torneos/crear"
-          className="inline-flex items-center gap-2 rounded-xl bg-[#FF6B2C] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#EA580C]"
-        >
-          Iniciar sesión como Organizador
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/login?next=/torneos/crear"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#FF6B2C] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#EA580C]"
+          >
+            Iniciar sesión
+          </Link>
+          <Link
+            href="/registro"
+            className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 text-xs font-bold text-[var(--text-primary)]"
+          >
+            Crear cuenta gratis
+          </Link>
+        </div>
       </div>
     );
   }
@@ -693,7 +708,7 @@ export function TournamentWizard({
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Ej. Torneo Interfacultades Valorant 2026"
+                  placeholder="Ej. Liga Abierta Valorant 2026"
                   className="min-h-11 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                 />
                 {validation.fieldErrors.name && (
@@ -712,7 +727,7 @@ export function TournamentWizard({
                   type="text"
                   value={organizer}
                   onChange={(e) => setOrganizer(e.target.value)}
-                  placeholder="Ej. Liga Universitaria"
+                  placeholder="Ej. Comunidad MDGTYED"
                   className="min-h-11 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                 />
                 {validation.fieldErrors.organizer && (

@@ -21,6 +21,7 @@ import {
   getBestOfCount,
 } from "@/domain/entities/types";
 import { DomainError } from "@/domain/errors/DomainError";
+import { getTournamentPermissions } from "@/infrastructure/auth/permissions";
 import { getSessionFromRequest } from "@/infrastructure/auth/session";
 import { InMemoryAuditRepository } from "@/infrastructure/repositories/InMemoryAuditRepository";
 import { InMemoryTournamentRepository } from "@/infrastructure/repositories/InMemoryTournamentRepository";
@@ -30,10 +31,11 @@ export async function GET(req: NextRequest) {
   try {
     const session = await getSessionFromRequest(req);
     const repo = new PrismaTournamentRepository();
-    const list = await repo.listSerialized(session?.role ?? "SPECTATOR");
+    const list = await repo.listSerialized(session);
 
     return NextResponse.json({
       role: session?.role ?? "SPECTATOR",
+      isAuthenticated: Boolean(session),
       tournaments: list,
     });
   } catch (err) {
@@ -49,14 +51,8 @@ export async function POST(req: NextRequest) {
   const session = await getSessionFromRequest(req);
   if (!session) {
     return NextResponse.json(
-      { error: "Autenticación requerida para crear torneos." },
+      { error: "Debes iniciar sesión para crear y gestionar tus propios torneos." },
       { status: 401 }
-    );
-  }
-  if (session.role !== "ORGANIZER") {
-    return NextResponse.json(
-      { error: "Solo un Organizador autorizado puede crear torneos." },
-      { status: 403 }
     );
   }
 
@@ -214,17 +210,24 @@ export async function POST(req: NextRequest) {
 
     const finalDomain = memRepo.findById(tournament.id)!;
     const prismaRepo = new PrismaTournamentRepository();
+    const effectiveRole = session.role === "ADMIN" ? "ADMIN" : "OWNER";
     const saved = await prismaRepo.createWithAudit({
       tournament: finalDomain,
       ownerId: session.userId,
       actorName: session.name,
-      actorRole: session.role,
+      actorRole: effectiveRole,
       reason: `Creación de torneo "${finalDomain.name}" (${finalDomain.disciplineId} · ${finalDomain.format})`,
     });
 
     return NextResponse.json(
       {
-        tournament: saved.serialized,
+        tournament: {
+          ...saved.serialized,
+          ownerId: session.userId,
+          isOwner: true,
+          effectiveRole,
+          permissions: getTournamentPermissions(effectiveRole, session),
+        },
         auditLogs: saved.auditLogs.map((a) => ({
           id: a.id,
           tournamentId: a.tournamentId,

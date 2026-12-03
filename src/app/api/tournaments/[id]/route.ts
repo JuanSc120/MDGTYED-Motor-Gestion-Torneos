@@ -16,8 +16,13 @@ import {
   TieBreakStrategyKey,
 } from "@/domain/entities/types";
 import { DomainError } from "@/domain/errors/DomainError";
-import { isOperatorAppRole, toDomainRole } from "@/infrastructure/auth/roles";
-import { getSessionFromRequest } from "@/infrastructure/auth/session";
+import {
+  EffectiveTournamentRole,
+  getEffectiveTournamentRole,
+  getTournamentPermissions,
+} from "@/infrastructure/auth/permissions";
+import { toDomainRole } from "@/infrastructure/auth/roles";
+import { getSessionFromRequest, SessionPayload } from "@/infrastructure/auth/session";
 import { InMemoryAuditRepository } from "@/infrastructure/repositories/InMemoryAuditRepository";
 import { InMemoryTournamentRepository } from "@/infrastructure/repositories/InMemoryTournamentRepository";
 import {
@@ -26,6 +31,8 @@ import {
 } from "@/infrastructure/repositories/PrismaTournamentRepository";
 
 const SCOREKEEPER_ALLOWED_ACTIONS = new Set([
+  "MATCH_TRANSITION",
+  "ADD_EVENT",
   "START_MATCH",
   "HALFTIME_MATCH",
   "RESUME_MATCH",
@@ -38,25 +45,31 @@ const SCOREKEEPER_ALLOWED_ACTIONS = new Set([
 
 function formatDetailPayload(
   data: PrismaTournamentWithMeta,
-  viewerRole: string,
+  effectiveRole: EffectiveTournamentRole,
+  session: SessionPayload | null,
   groupName?: string
 ) {
   const engine = new StandingsEngine();
-  const domainRole = toDomainRole(viewerRole);
+  const domainRole = toDomainRole(effectiveRole);
   const standings = engine.calculateStandings(data.tournament, {
     viewerRole: domainRole,
     groupName: groupName && groupName !== "ALL" ? groupName : undefined,
   });
   const teamStats = engine.getTeamStatistics(data.tournament, domainRole);
   const playerStats = engine.getPlayerStatistics(data.tournament, domainRole);
-
-  const canViewAudit = isOperatorAppRole(viewerRole);
+  const permissions = getTournamentPermissions(effectiveRole, session);
+  const canViewAudit = effectiveRole !== "SPECTATOR";
 
   return {
     tournament: data.serialized,
     standings,
     teamStats,
     playerStats,
+    ownerId: data.record.ownerId,
+    isOwner: Boolean(session && data.record.ownerId === session.userId),
+    effectiveRole,
+    permissions,
+    staff: permissions.canManageTournament ? data.staff : [],
     auditLog: canViewAudit
       ? data.auditLogs.map((a) => ({
           id: a.id,
@@ -82,7 +95,6 @@ export async function GET(
   try {
     const { id } = await context.params;
     const session = await getSessionFromRequest(req);
-    const viewerRole = session?.role ?? "SPECTATOR";
     const groupName = new URL(req.url).searchParams.get("groupName") ?? undefined;
 
     const repo = new PrismaTournamentRepository();
@@ -91,14 +103,20 @@ export async function GET(
       return NextResponse.json({ error: `No existe el torneo ${id}.` }, { status: 404 });
     }
 
-    if (!found.record.isPublished && !isOperatorAppRole(viewerRole)) {
+    const effectiveRole = getEffectiveTournamentRole(
+      session,
+      { ownerId: found.record.ownerId },
+      found.staff
+    );
+
+    if (!found.record.isPublished && effectiveRole === "SPECTATOR") {
       return NextResponse.json(
         { error: "Torneo privado: acceso restringido.", accessRestricted: true },
         { status: 403 }
       );
     }
 
-    return NextResponse.json(formatDetailPayload(found, viewerRole, groupName));
+    return NextResponse.json(formatDetailPayload(found, effectiveRole, session, groupName));
   } catch (err) {
     if (err instanceof DomainError) {
       const status = err.code === "AUTHORIZATION_ERROR" ? 403 : 400;
@@ -124,31 +142,15 @@ export async function PATCH(
     );
   }
 
-  if (session.role === "SPECTATOR") {
-    return NextResponse.json(
-      { error: "Acceso denegado (403): el rol Espectador es de solo lectura." },
-      { status: 403 }
-    );
-  }
-
   try {
     const { id } = await context.params;
     const body = (await req.json()) as Record<string, unknown>;
-    const action = String(body.action ?? "").trim();
+    const rawAction = String(body.action ?? "").trim();
 
-    if (!action) {
+    if (!rawAction) {
       return NextResponse.json(
         { error: "Debes especificar la acción a ejecutar." },
         { status: 400 }
-      );
-    }
-
-    if (session.role === "SCOREKEEPER" && !SCOREKEEPER_ALLOWED_ACTIONS.has(action)) {
-      return NextResponse.json(
-        {
-          error: `Acceso denegado (403): un Planillero/Árbitro solo puede operar partidos, no "${action}".`,
-        },
-        { status: 403 }
       );
     }
 
@@ -156,6 +158,52 @@ export async function PATCH(
     const found = await prismaRepo.findById(id);
     if (!found) {
       return NextResponse.json({ error: `No existe el torneo ${id}.` }, { status: 404 });
+    }
+
+    const effectiveRole = getEffectiveTournamentRole(
+      session,
+      { ownerId: found.record.ownerId },
+      found.staff
+    );
+
+    if (effectiveRole === "SPECTATOR") {
+      return NextResponse.json(
+        {
+          error:
+            "Acceso denegado (403): solo el creador del torneo, planilleros asignados o el administrador pueden modificarlo.",
+        },
+        { status: 403 }
+      );
+    }
+
+    let action = rawAction;
+    if (rawAction === "MATCH_TRANSITION") {
+      const candidate = String(body.transition ?? body.matchAction ?? "").trim();
+      if (
+        !candidate ||
+        !SCOREKEEPER_ALLOWED_ACTIONS.has(candidate) ||
+        candidate === "MATCH_TRANSITION"
+      ) {
+        return NextResponse.json(
+          { error: `Transición de partido no válida: ${candidate || "vacía"}.` },
+          { status: 400 }
+        );
+      }
+      action = candidate;
+    } else if (rawAction === "ADD_EVENT") {
+      action = "REGISTER_EVENT";
+    }
+
+    if (
+      effectiveRole === "SCOREKEEPER" &&
+      !SCOREKEEPER_ALLOWED_ACTIONS.has(rawAction)
+    ) {
+      return NextResponse.json(
+        {
+          error: `Acceso denegado (403): como Planillero asignado solo puedes operar partidos y eventos, no "${rawAction}".`,
+        },
+        { status: 403 }
+      );
     }
 
     const expectedVersion =
@@ -183,7 +231,7 @@ export async function PATCH(
     const rulesService = new RulesService(memRepo, standingsEngine, memAudit);
 
     memRepo.save(found.tournament);
-    const domainRole = toDomainRole(session.role);
+    const domainRole = toDomainRole(effectiveRole);
     const actor = session.name;
 
     // Acción de solo lectura (vista previa de reglas)
@@ -396,7 +444,7 @@ export async function PATCH(
       expectedVersion,
       actorUserId: session.userId,
       actorName: session.name,
-      actorRole: session.role,
+      actorRole: effectiveRole,
       action,
       reason: latestMemAudit?.reason ?? (typeof body.reason === "string" ? body.reason : action),
       previousValue: latestMemAudit?.previousValue,
@@ -404,7 +452,7 @@ export async function PATCH(
     });
 
     const groupName = typeof body.groupName === "string" ? body.groupName : undefined;
-    return NextResponse.json(formatDetailPayload(saved, session.role, groupName));
+    return NextResponse.json(formatDetailPayload(saved, effectiveRole, session, groupName));
   } catch (err) {
     if (err instanceof DomainError) {
       const status =
@@ -434,12 +482,6 @@ export async function DELETE(
       { status: 401 }
     );
   }
-  if (session.role !== "ORGANIZER") {
-    return NextResponse.json(
-      { error: "Solo un Organizador autorizado puede eliminar torneos." },
-      { status: 403 }
-    );
-  }
 
   try {
     const { id } = await context.params;
@@ -447,6 +489,22 @@ export async function DELETE(
     const found = await repo.findById(id);
     if (!found) {
       return NextResponse.json({ error: `No existe el torneo ${id}.` }, { status: 404 });
+    }
+
+    const effectiveRole = getEffectiveTournamentRole(
+      session,
+      { ownerId: found.record.ownerId },
+      found.staff
+    );
+
+    if (effectiveRole !== "ADMIN" && effectiveRole !== "OWNER") {
+      return NextResponse.json(
+        {
+          error:
+            "Acceso denegado (403): solo el propietario del torneo o el Administrador global pueden eliminarlo.",
+        },
+        { status: 403 }
+      );
     }
 
     await repo.deleteById(id);

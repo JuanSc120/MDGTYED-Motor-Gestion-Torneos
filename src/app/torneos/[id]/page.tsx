@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import confetti from "canvas-confetti";
 import {
   AlertCircle,
@@ -33,6 +33,14 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
+import type {
+  EffectiveTournamentRole,
+  TournamentPermissions,
+} from "@/infrastructure/auth/permissions";
+import type { TournamentStaffDTO } from "@/infrastructure/repositories/PrismaTournamentRepository";
+import type {
+  AuditLogEntry,
+} from "@/infrastructure/repositories/InMemoryAuditRepository";
 import { AuditLogService } from "@/application/services/AuditLogService";
 import { RulesService } from "@/application/services/RulesService";
 import { StandingsEngine } from "@/application/services/StandingsEngine";
@@ -45,16 +53,14 @@ import {
   ScoringStrategyKey,
   TOURNAMENT_FORMAT_LABELS,
   TieBreakStrategyKey,
+  UserRole,
 } from "@/domain/entities/types";
 import type {
   PlayerStatistics,
   TeamStatistics,
 } from "@/domain/strategy/statistics/IStatisticsStrategy";
 import type { StandingEntry } from "@/domain/strategy/tiebreak/ITieBreakStrategy";
-import {
-  AuditLogEntry,
-  InMemoryAuditRepository,
-} from "@/infrastructure/repositories/InMemoryAuditRepository";
+import { InMemoryAuditRepository } from "@/infrastructure/repositories/InMemoryAuditRepository";
 import {
   InMemoryTournamentRepository,
   SerializedTournament,
@@ -75,7 +81,7 @@ import { StatisticsPanel } from "@/app/components/StatisticsPanel";
 import { STATUS_BADGES } from "@/app/components/types";
 import { useAuthSession } from "@/app/components/useMdgtyedStore";
 
-type DetailTab = "bracket" | "standings" | "stats" | "rosters" | "audit";
+type DetailTab = "bracket" | "standings" | "stats" | "rosters" | "staff" | "audit";
 
 interface PodiumSpot {
   rank: 1 | 2 | 3;
@@ -160,13 +166,19 @@ interface TournamentDetailPayload {
   teamStats: TeamStatistics[];
   playerStats: PlayerStatistics[];
   auditLog: AuditLogEntry[];
+  ownerId?: string;
+  isOwner?: boolean;
+  effectiveRole?: EffectiveTournamentRole;
+  permissions?: TournamentPermissions;
+  staff?: TournamentStaffDTO[];
 }
 
 export default function TournamentDetailPage() {
+  const router = useRouter();
   const params = useParams<{ id: string }>();
   const tournamentId = params?.id ?? "";
 
-  const { role, ready: authReady } = useAuthSession();
+  const { role: sessionUiRole, user, ready: authReady } = useAuthSession();
 
   const [loading, setLoading] = useState(true);
   const [restricted, setRestricted] = useState(false);
@@ -177,6 +189,14 @@ export default function TournamentDetailPage() {
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   const [selectedGroup, setSelectedGroup] = useState<string>("ALL");
   const [showExportMenu, setShowExportMenu] = useState(false);
+
+  // Gestión de Staff / Planilleros
+  const [staffEmail, setStaffEmail] = useState("");
+  const [staffSubmitting, setStaffSubmitting] = useState(false);
+
+  // Confirmación de eliminación
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deletingTournament, setDeletingTournament] = useState(false);
 
   // Inscripción rápida en encabezado
   const [newTeamName, setNewTeamName] = useState("");
@@ -197,6 +217,11 @@ export default function TournamentDetailPage() {
   const confettiFiredRef = useRef<string | null>(null);
 
   const serialized = detail?.tournament ?? null;
+  const effectiveRole: EffectiveTournamentRole = detail?.effectiveRole ?? "SPECTATOR";
+  const canManage = detail?.permissions?.canManageTournament ?? false;
+  const canOperate = detail?.permissions?.canOperateMatches ?? false;
+  const role: UserRole = canManage ? "ORGANIZER" : canOperate ? "REFEREE" : "SPECTATOR";
+  const staffList = detail?.staff ?? [];
 
   useEffect(() => {
     if (!tournamentId || !authReady) return;
@@ -248,13 +273,16 @@ export default function TournamentDetailPage() {
     return () => {
       active = false;
     };
-  }, [tournamentId, authReady, role, selectedGroup, revision]);
+  }, [tournamentId, authReady, user?.id, selectedGroup, revision]);
 
   useEffect(() => {
-    if (role === "SPECTATOR" && activeTab === "audit") {
+    if (!canOperate && activeTab === "audit") {
       setActiveTab("bracket");
     }
-  }, [role, activeTab]);
+    if (!canManage && activeTab === "staff") {
+      setActiveTab("bracket");
+    }
+  }, [canOperate, canManage, activeTab]);
 
   useEffect(() => {
     if (serialized && serialized.participants.length > 0 && !selectedTeamId) {
@@ -327,6 +355,92 @@ export default function TournamentDetailPage() {
     }
   };
 
+  const handleInviteStaff = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!serialized) return;
+    const email = staffEmail.trim().toLowerCase();
+    if (!email) return;
+
+    setErrorMessage("");
+    setStatusMessage("");
+    setStaffSubmitting(true);
+    try {
+      const res = await fetch(`/api/tournaments/${encodeURIComponent(serialized.id)}/staff`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        staff?: TournamentStaffDTO[];
+      };
+      if (!res.ok) {
+        setErrorMessage(data.error ?? "No se pudo invitar al planillero.");
+        return;
+      }
+      setStaffEmail("");
+      setDetail((prev) => (prev ? { ...prev, staff: data.staff ?? prev.staff } : prev));
+      setStatusMessage(`Planillero ${email} autorizado en este torneo.`);
+      setRevision((r) => r + 1);
+    } catch {
+      setErrorMessage("Error de red al asignar planillero.");
+    } finally {
+      setStaffSubmitting(false);
+    }
+  };
+
+  const handleRevokeStaff = async (targetUserId: string, targetEmail: string) => {
+    if (!serialized) return;
+    setErrorMessage("");
+    setStatusMessage("");
+    try {
+      const res = await fetch(
+        `/api/tournaments/${encodeURIComponent(serialized.id)}/staff/${encodeURIComponent(targetUserId)}`,
+        {
+          method: "DELETE",
+          credentials: "include",
+        }
+      );
+      const data = (await res.json()) as {
+        error?: string;
+        staff?: TournamentStaffDTO[];
+      };
+      if (!res.ok) {
+        setErrorMessage(data.error ?? "No se pudo revocar al planillero.");
+        return;
+      }
+      setDetail((prev) => (prev ? { ...prev, staff: data.staff ?? prev.staff } : prev));
+      setStatusMessage(`Acceso de planillero revocado para ${targetEmail}.`);
+      setRevision((r) => r + 1);
+    } catch {
+      setErrorMessage("Error de red al revocar planillero.");
+    }
+  };
+
+  const handleDeleteTournament = async () => {
+    if (!serialized) return;
+    setDeletingTournament(true);
+    setErrorMessage("");
+    try {
+      const res = await fetch(`/api/tournaments/${encodeURIComponent(serialized.id)}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setErrorMessage(data.error ?? "No se pudo eliminar el torneo.");
+        setDeletingTournament(false);
+        return;
+      }
+      router.push("/");
+      router.refresh();
+    } catch {
+      setErrorMessage("Error de red al eliminar el torneo.");
+      setDeletingTournament(false);
+    }
+  };
+
   const viewComputed = useMemo(
     () => ({
       restricted,
@@ -341,7 +455,7 @@ export default function TournamentDetailPage() {
   if (loading && !detail && !restricted) {
     return (
       <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)]">
-        <Navbar role={role} />
+        <Navbar role={sessionUiRole} />
         <main className="mx-auto max-w-7xl px-4 py-8">
           <div className="h-64 animate-pulse rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]" />
         </main>
@@ -352,7 +466,7 @@ export default function TournamentDetailPage() {
   if (viewComputed.restricted) {
     return (
       <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)]">
-        <Navbar role={role} />
+        <Navbar role={sessionUiRole} />
         <main className="mx-auto max-w-4xl space-y-4 px-4 py-12">
           <div className="badge-match-live rounded-2xl border p-8 text-center">
             <Lock className="mx-auto h-10 w-10" />
@@ -613,14 +727,17 @@ export default function TournamentDetailPage() {
     { id: "standings" as const, label: "Tabla de Posiciones", icon: Table2 },
     { id: "stats" as const, label: "Estadísticas", icon: BarChart3 },
     { id: "rosters" as const, label: "Equipos y Rosters", icon: Users },
-    ...(role !== "SPECTATOR"
+    ...(canManage
+      ? [{ id: "staff" as const, label: `Planilleros (${staffList.length})`, icon: ShieldAlert }]
+      : []),
+    ...(canOperate
       ? [{ id: "audit" as const, label: "Auditoría", icon: FileText }]
       : []),
   ];
 
   return (
     <div className="min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)] transition-colors duration-200">
-      <Navbar role={role} />
+      <Navbar role={sessionUiRole} />
 
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
         <div className="no-print flex flex-wrap items-center justify-between gap-3">
@@ -676,23 +793,65 @@ export default function TournamentDetailPage() {
         </div>
 
         {/* RBAC Informational Banners */}
-        {role === "SPECTATOR" && (
+        {effectiveRole === "SPECTATOR" && (
           <div className="badge-open no-print flex items-center gap-3 rounded-xl border px-4 py-3 text-xs">
             <Eye className="h-4 w-4 shrink-0" />
             <span>
-              <strong>Modo Espectador / Participante (Solo Lectura):</strong> puedes consultar
-              brackets, posiciones, estadísticas, rosters y exportar tablas oficiales.
+              <strong>Modo Espectador (Solo Lectura):</strong> puedes consultar brackets,
+              posiciones, estadísticas, rosters y exportar tablas oficiales. La edición pertenece
+              al creador de este torneo.
             </span>
           </div>
         )}
-        {role === "REFEREE" && (
+        {effectiveRole === "SCOREKEEPER" && (
           <div className="badge-paused no-print flex items-center gap-3 rounded-xl border px-4 py-3 text-xs">
             <ShieldAlert className="h-4 w-4 shrink-0" />
             <span>
-              <strong>Modo Planillero / Árbitro:</strong> puedes abrir encuentros y registrar
-              estados, marcadores y eventos. La configuración estructural y cierre pertenecen al
-              Organizador.
+              <strong>Planillero autorizado en este torneo:</strong> puedes iniciar encuentros,
+              actualizar marcadores y registrar eventos en vivo. La configuración de llaves,
+              reglas y staff pertenece al propietario del torneo.
             </span>
+          </div>
+        )}
+        {(effectiveRole === "OWNER" || effectiveRole === "ADMIN") && (
+          <div className="badge-live no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs">
+            <div className="flex items-center gap-2.5">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>
+                {effectiveRole === "OWNER"
+                  ? "Eres el Propietario (OWNER) de este torneo: tienes control total sobre llaves, reglas, participantes y planilleros."
+                  : "Supervisión de Administrador Global (ADMIN): control total sobre este torneo."}
+              </span>
+            </div>
+            {!confirmDelete ? (
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(true)}
+                className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-[11px] font-bold text-rose-400 hover:bg-rose-500/20"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Eliminar Torneo
+              </button>
+            ) : (
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-rose-400">¿Confirmar eliminación?</span>
+                <button
+                  type="button"
+                  disabled={deletingTournament}
+                  onClick={() => void handleDeleteTournament()}
+                  className="rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-rose-700"
+                >
+                  {deletingTournament ? "Eliminando..." : "Sí, eliminar"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(false)}
+                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--text-secondary)]"
+                >
+                  Cancelar
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -1468,7 +1627,93 @@ export default function TournamentDetailPage() {
           </section>
         )}
 
-        {activeTab === "audit" && role !== "SPECTATOR" && (
+        {activeTab === "staff" && canManage && (
+          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)] sm:p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-4">
+              <div>
+                <h2 className="font-display text-lg font-black text-[var(--text-primary)]">
+                  Planilleros Autorizados (Staff del Torneo)
+                </h2>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                  Invita por correo electrónico a usuarios registrados en MDGTYED para que operen
+                  marcadores, transiciones de partido y eventos en vivo dentro de este torneo.
+                </p>
+              </div>
+            </div>
+
+            <form
+              onSubmit={handleInviteStaff}
+              className="mb-6 flex flex-col gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 sm:flex-row sm:items-end"
+            >
+              <div className="flex-1 space-y-1">
+                <label
+                  htmlFor="staff-email-input"
+                  className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]"
+                >
+                  Correo del Planillero (debe tener cuenta en MDGTYED)
+                </label>
+                <input
+                  id="staff-email-input"
+                  type="email"
+                  required
+                  value={staffEmail}
+                  onChange={(e) => setStaffEmail(e.target.value)}
+                  placeholder="planillero@correo.com"
+                  className="min-h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-sm text-[var(--text-primary)]"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={staffSubmitting}
+                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-[#FF6B2C] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[#EA580C] disabled:opacity-50"
+              >
+                <UserPlus className="h-4 w-4" />
+                {staffSubmitting ? "Asignando..." : "Invitar Planillero"}
+              </button>
+            </form>
+
+            {staffList.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-[var(--border-subtle)] p-6 text-center text-sm text-[var(--text-secondary)]">
+                Aún no has asignado planilleros adicionales a este torneo. Solo tú (y el
+                administrador global) pueden operar partidos.
+              </p>
+            ) : (
+              <ul className="space-y-2.5">
+                {staffList.map((member) => (
+                  <li
+                    key={member.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-display text-sm font-bold text-[var(--text-primary)]">
+                          {member.name}
+                        </span>
+                        <span className="badge-open rounded border px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
+                          SCOREKEEPER
+                        </span>
+                      </div>
+                      <p className="mt-0.5 font-mono text-xs text-[var(--text-secondary)]">
+                        {member.email}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => void handleRevokeStaff(member.userId, member.email)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs font-bold text-rose-400 transition hover:bg-rose-500/20"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Revocar acceso
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+
+        {activeTab === "audit" && canOperate && (
           <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-card)] sm:p-6">
             <h2 className="mb-4 font-display text-lg font-black text-[var(--text-primary)]">
               Registro Cronológico de Auditoría (Inmutable)

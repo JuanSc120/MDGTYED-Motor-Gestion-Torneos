@@ -3,35 +3,77 @@ export const runtime = "nodejs";
 import { NextRequest, NextResponse } from "next/server";
 import { hashPassword } from "@/infrastructure/auth/otp";
 import { normalizeAppRole } from "@/infrastructure/auth/roles";
-import { getSessionFromRequest } from "@/infrastructure/auth/session";
+import { getSessionFromRequest, SessionPayload } from "@/infrastructure/auth/session";
 import { prisma } from "@/infrastructure/database/prisma";
 
-export async function GET(req: NextRequest) {
+async function requireGlobalAdmin(
+  req: NextRequest
+): Promise<{ session: SessionPayload; error?: never } | { session?: never; error: NextResponse }> {
   const session = await getSessionFromRequest(req);
   if (!session) {
-    return NextResponse.json({ error: "No autenticado." }, { status: 401 });
+    return { error: NextResponse.json({ error: "No autenticado." }, { status: 401 }) };
   }
-  if (session.role !== "ORGANIZER") {
-    return NextResponse.json({ error: "Requiere rol ORGANIZER." }, { status: 403 });
+  if (session.role !== "ADMIN") {
+    return {
+      error: NextResponse.json(
+        { error: "Acceso denegado (403): exclusivo para el Administrador global." },
+        { status: 403 }
+      ),
+    };
   }
+  return { session };
+}
 
-  const users = await prisma.user.findMany({
-    orderBy: { createdAt: "asc" },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      role: true,
-      twoFactorEnabled: true,
-      createdAt: true,
-      updatedAt: true,
-    },
-  });
+export async function GET(req: NextRequest) {
+  const guard = await requireGlobalAdmin(req);
+  if (guard.error) return guard.error;
 
-  const logs = await prisma.auditLogRecord.findMany({
-    orderBy: { createdAt: "desc" },
-    take: 150,
-  });
+  const [users, logs, tournaments] = await Promise.all([
+    prisma.user.findMany({
+      orderBy: { createdAt: "asc" },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        twoFactorEnabled: true,
+        createdAt: true,
+        updatedAt: true,
+        _count: {
+          select: {
+            tournaments: true,
+            staffAssignments: true,
+          },
+        },
+      },
+    }),
+    prisma.auditLogRecord.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 150,
+    }),
+    prisma.tournamentRecord.findMany({
+      orderBy: { updatedAt: "desc" },
+      select: {
+        id: true,
+        name: true,
+        disciplineId: true,
+        format: true,
+        state: true,
+        isPublished: true,
+        updatedAt: true,
+        owner: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+        _count: {
+          select: { staff: true },
+        },
+      },
+    }),
+  ]);
 
   return NextResponse.json({
     users: users.map((u) => ({
@@ -40,8 +82,22 @@ export async function GET(req: NextRequest) {
       email: u.email,
       role: normalizeAppRole(u.role),
       twoFactorEnabled: u.twoFactorEnabled,
+      ownedTournamentsCount: u._count.tournaments,
+      staffAssignmentsCount: u._count.staffAssignments,
       createdAt: u.createdAt.toISOString(),
       updatedAt: u.updatedAt.toISOString(),
+    })),
+    tournaments: tournaments.map((t) => ({
+      id: t.id,
+      name: t.name,
+      disciplineId: t.disciplineId,
+      format: t.format,
+      state: t.state,
+      isPublished: t.isPublished,
+      ownerName: t.owner.name,
+      ownerEmail: t.owner.email,
+      staffCount: t._count.staff,
+      updatedAt: t.updatedAt.toISOString(),
     })),
     auditLogs: logs.map((l) => ({
       id: l.id,
@@ -56,13 +112,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const session = await getSessionFromRequest(req);
-  if (!session) {
-    return NextResponse.json({ error: "No autenticado." }, { status: 401 });
-  }
-  if (session.role !== "ORGANIZER") {
-    return NextResponse.json({ error: "Requiere rol ORGANIZER." }, { status: 403 });
-  }
+  const guard = await requireGlobalAdmin(req);
+  if (guard.error) return guard.error;
 
   const body = (await req.json()) as {
     name?: string;
@@ -110,13 +161,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
-  const session = await getSessionFromRequest(req);
-  if (!session) {
-    return NextResponse.json({ error: "No autenticado." }, { status: 401 });
-  }
-  if (session.role !== "ORGANIZER") {
-    return NextResponse.json({ error: "Requiere rol ORGANIZER." }, { status: 403 });
-  }
+  const guard = await requireGlobalAdmin(req);
+  if (guard.error) return guard.error;
 
   const body = (await req.json()) as {
     userId?: string;
@@ -128,9 +174,13 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "userId obligatorio." }, { status: 400 });
   }
 
-  if (userId === session.userId && body.role && normalizeAppRole(body.role) !== "ORGANIZER") {
+  if (
+    userId === guard.session.userId &&
+    body.role &&
+    normalizeAppRole(body.role) !== "ADMIN"
+  ) {
     return NextResponse.json(
-      { error: "No puedes degradar tu propio rol de Organizador." },
+      { error: "No puedes degradar tu propia cuenta de Administrador global." },
       { status: 400 }
     );
   }
@@ -153,4 +203,38 @@ export async function PATCH(req: NextRequest) {
   });
 
   return NextResponse.json({ user: updated });
+}
+
+export async function DELETE(req: NextRequest) {
+  const guard = await requireGlobalAdmin(req);
+  if (guard.error) return guard.error;
+
+  let userId = new URL(req.url).searchParams.get("userId")?.trim() ?? "";
+  if (!userId) {
+    try {
+      const body = (await req.json()) as { userId?: string };
+      userId = (body.userId ?? "").trim();
+    } catch {
+      // Sin cuerpo JSON
+    }
+  }
+
+  if (!userId) {
+    return NextResponse.json({ error: "userId obligatorio para eliminar." }, { status: 400 });
+  }
+
+  if (userId === guard.session.userId) {
+    return NextResponse.json(
+      { error: "No puedes eliminar tu propia cuenta de Administrador global." },
+      { status: 400 }
+    );
+  }
+
+  const target = await prisma.user.findUnique({ where: { id: userId } });
+  if (!target) {
+    return NextResponse.json({ error: "El usuario no existe." }, { status: 404 });
+  }
+
+  await prisma.user.delete({ where: { id: userId } });
+  return NextResponse.json({ ok: true, id: userId });
 }

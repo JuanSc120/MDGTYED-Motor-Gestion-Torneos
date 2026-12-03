@@ -1,25 +1,28 @@
 import type { UserRole } from "@/domain/entities/types";
 
-export type AppRole = "ORGANIZER" | "SCOREKEEPER" | "SPECTATOR";
+export type AppRole = "ADMIN" | "USER";
 
 export function normalizeAppRole(raw?: string | null): AppRole {
-  if (!raw) return "SPECTATOR";
+  if (!raw) return "USER";
   const upper = raw.trim().toUpperCase();
-  if (upper === "ORGANIZER") return "ORGANIZER";
-  if (upper === "SCOREKEEPER" || upper === "REFEREE") return "SCOREKEEPER";
+  if (upper === "ADMIN") return "ADMIN";
+  return "USER";
+}
+
+export function toDomainRole(effectiveRole?: string | null): UserRole {
+  if (!effectiveRole) return "SPECTATOR";
+  const upper = effectiveRole.trim().toUpperCase();
+  if (upper === "ADMIN" || upper === "OWNER" || upper === "ORGANIZER") {
+    return "ORGANIZER";
+  }
+  if (upper === "SCOREKEEPER" || upper === "REFEREE") {
+    return "REFEREE";
+  }
   return "SPECTATOR";
 }
 
-export function toDomainRole(role?: string | null): UserRole {
-  const normalized = normalizeAppRole(role);
-  if (normalized === "ORGANIZER") return "ORGANIZER";
-  if (normalized === "SCOREKEEPER") return "REFEREE";
-  return "SPECTATOR";
-}
-
-export function isOperatorAppRole(role?: string | null): boolean {
-  const normalized = normalizeAppRole(role);
-  return normalized === "ORGANIZER" || normalized === "SCOREKEEPER";
+export function isAdminAppRole(role?: string | null): boolean {
+  return normalizeAppRole(role) === "ADMIN";
 }
 
 export function maskEmailAddress(email: string): string {
