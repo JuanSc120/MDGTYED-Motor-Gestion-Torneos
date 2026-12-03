@@ -606,6 +606,28 @@ export default function AdminDashboardPage() {
                   `Torneo "${t.name}" finalizado oficialmente.`
                 )
               }
+              onDelete={(t: Tournament) => {
+                void (async () => {
+                  setErrorMessage("");
+                  setStatusMessage("");
+                  try {
+                    const res = await fetch(`/api/tournaments/${encodeURIComponent(t.id)}`, {
+                      method: "DELETE",
+                      credentials: "include",
+                    });
+                    const data = (await res.json()) as { error?: string };
+                    if (!res.ok) {
+                      throw new Error(data.error ?? "No se pudo eliminar el torneo.");
+                    }
+                    bumpRefresh();
+                    setStatusMessage(`Torneo "${t.name}" eliminado por moderación.`);
+                  } catch (err) {
+                    setErrorMessage(
+                      err instanceof Error ? err.message : "No se pudo eliminar el torneo."
+                    );
+                  }
+                })();
+              }}
             />
           )}
 

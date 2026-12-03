@@ -11,6 +11,7 @@ import {
   Play,
   Plus,
   Search,
+  Trash2,
   Unlock,
 } from "lucide-react";
 import { Tournament } from "@/domain/entities/Tournament";
@@ -31,6 +32,7 @@ interface AdminTournamentsModuleProps {
   onPause: (tournament: Tournament) => void;
   onResume: (tournament: Tournament) => void;
   onFinalize: (tournament: Tournament) => void;
+  onDelete: (tournament: Tournament) => void;
 }
 
 export function AdminTournamentsModule({
@@ -40,7 +42,9 @@ export function AdminTournamentsModule({
   onPause,
   onResume,
   onFinalize,
+  onDelete,
 }: AdminTournamentsModuleProps) {
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<"ALL" | DisciplineCategory>("ALL");
   const [statusFilter, setStatusFilter] = useState<"ALL" | TournamentStatusName>("ALL");
@@ -319,6 +323,38 @@ export function AdminTournamentsModule({
                           Abrir Gestión
                           <ExternalLink className="h-3 w-3" />
                         </Link>
+
+                        {confirmDeleteId === t.id ? (
+                          <span className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setConfirmDeleteId(null);
+                                onDelete(t);
+                              }}
+                              className="rounded-lg bg-rose-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-rose-700"
+                            >
+                              Confirmar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="rounded-lg border border-[var(--border-subtle)] px-2 py-1.5 text-[11px] font-bold text-[var(--text-secondary)]"
+                            >
+                              No
+                            </button>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(t.id)}
+                            title="Eliminar torneo moderado"
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1.5 text-[11px] font-bold text-rose-400 transition hover:bg-rose-500/20"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Eliminar
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

@@ -191,7 +191,7 @@ export function Navbar({
                 className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#FF6B2C] px-3.5 py-2 text-xs font-extrabold text-white shadow-[0_2px_12px_-3px_rgba(255,107,44,0.45)] transition hover:bg-[#EA580C]"
               >
                 <Plus className="h-4 w-4 stroke-[2.5]" />
-                Crear Torneo
+                Crear Nuevo Torneo
               </Link>
             )}
 

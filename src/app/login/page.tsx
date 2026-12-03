@@ -399,6 +399,19 @@ function LoginPageContent() {
                   </Link>
                 </div>
 
+                {redirectTarget === "/torneos/crear" && (
+                  <div
+                    role="status"
+                    className="badge-open mb-4 flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs font-medium"
+                  >
+                    <Trophy className="h-4 w-4 shrink-0 text-[#FF6B2C]" />
+                    <span>
+                      Inicia sesión o crea una cuenta gratis para diseñar y administrar tu nuevo
+                      torneo. Al terminar volverás directo al asistente.
+                    </span>
+                  </div>
+                )}
+
                 <form onSubmit={handleStepOneSubmit} className="space-y-4">
                   <div>
                     <label
